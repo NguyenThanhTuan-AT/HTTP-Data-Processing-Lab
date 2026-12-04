@@ -1,28 +1,27 @@
 {% load static %}<!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="{{ theme|default:'light' }}">
 <head>
   <meta charset="utf-8">
-  <title>Security Lab — Mô phỏng TRƯỚC KHI VÁ (Local Only)</title>
+  <title>Security Lab — Trước khi vá</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <style>
-    body { background: #fff7ed; padding: 14px; min-height: auto; }
+    body { background: var(--bg); color: var(--text); padding: 14px; min-height: auto; }
+    .alert { white-space: normal; margin-bottom: 10px; }
+    .entry-list { list-style: none; padding: 0; margin: 12px 0 0 0; display: flex; flex-direction: column; gap: 8px; }
+    .entry-item { padding: 9px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-subtle); font-size: 13px; word-break: break-word; }
+    .entry-author { font-weight: 600; margin-right: 6px; color: var(--text); }
   </style>
 </head>
 <body>
-  <div class="alert alert-danger">
-    <strong>CẢNH BÁO — MÔ PHỎNG LỖ HỔNG STORED-XSS (Chỉ chạy local với dữ liệu giả):</strong>
-    Trang này cố ý dùng <span class="mono">|safe</span> để minh họa tác động khi bỏ qua bước escape đầu ra. Không chứa dữ liệu hay token thật.
-  </div>
-  <div id="xss-indicator" class="alert alert-warning">
-    Trạng thái DOM sandbox: Đang chờ kiểm tra payload (biến giả lập: <span class="mono">DEMO_SIMULATED_SESSION</span>).
-  </div>
+  <div class="alert alert-danger"><strong>Mô phỏng trước khi vá (Local-only):</strong> Render trực tiếp bằng <span class="mono">|safe</span> trên dữ liệu giả (không chứa token thật).</div>
+  <div id="xss-indicator" class="alert alert-warning">Trạng thái DOM sandbox: Đang chờ kiểm tra payload (biến giả: <span class="mono">DEMO_SIMULATED_SESSION</span>).</div>
   <script>
     window.DEMO_SIMULATED_SESSION = 'SIMULATED-LOCAL-SESSION-TOKEN-NOT-REAL';
   </script>
-  <ul style="padding-left: 18px; margin: 0;">
+  <ul class="entry-list">
     {% for entry in entries %}
-      <li style="margin-bottom: 8px;">
-        <strong>{{ entry.author_alias }}</strong>:
+      <li class="entry-item">
+        <span class="entry-author">{{ entry.author_alias }}:</span>
         <span>{{ entry.content|safe }}</span>
       </li>
     {% endfor %}
