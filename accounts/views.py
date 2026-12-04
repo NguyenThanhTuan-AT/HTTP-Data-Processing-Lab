@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.exceptions import PermissionDenied
@@ -8,7 +9,21 @@ from .serializers import RegistrationSerializer, UserSerializer
 
 
 class UsersView(generics.ListCreateAPIView):
-    queryset = User.objects.order_by('id')
+    def get_queryset(self):
+        queryset = User.objects.order_by('id')
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            queryset = queryset.filter(
+                Q(username__icontains=search)
+                | Q(email__icontains=search)
+                | Q(fullname__icontains=search)
+            )
+        is_staff_param = (self.request.query_params.get('is_staff') or '').strip().lower()
+        if is_staff_param in {'true', '1'}:
+            queryset = queryset.filter(is_staff=True)
+        elif is_staff_param in {'false', '0'}:
+            queryset = queryset.filter(is_staff=False)
+        return queryset
 
     def get_permissions(self):
         return [AllowAny()] if self.request.method == 'POST' else [IsAdminUser()]

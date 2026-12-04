@@ -4,6 +4,10 @@
   document.addEventListener('DOMContentLoaded', function () {
     const alertBox = document.getElementById('dash-alert');
     const refreshBtn = document.getElementById('dash-refresh-btn');
+    const exportBtn = document.getElementById('dash-export-btn');
+    const filterMethod = document.getElementById('dash-filter-method');
+    const filterStatus = document.getElementById('dash-filter-status');
+    const filterBtn = document.getElementById('dash-filter-btn');
     const kpiCount = document.getElementById('kpi-total-count');
     const kpiAvg = document.getElementById('kpi-avg-duration');
     const kpiMethods = document.getElementById('kpi-method-types');
@@ -129,6 +133,15 @@
       nextBtn.disabled = true;
     }
 
+    function buildFilterQuery(page) {
+      const params = new URLSearchParams();
+      if (page) params.set('page', String(page));
+      if (filterMethod && filterMethod.value) params.set('method', filterMethod.value);
+      if (filterStatus && filterStatus.value.trim()) params.set('status_code', filterStatus.value.trim());
+      const qs = params.toString();
+      return qs ? '?' + qs : '';
+    }
+
     async function loadDashboard(page) {
       currentPage = page || 1;
       const tokens = HttpLab.getTokens();
@@ -141,7 +154,7 @@
       try {
         const results = await Promise.all([
           HttpLab.apiRequest('/api/monitoring/stats/', { method: 'GET' }),
-          HttpLab.apiRequest('/api/monitoring/logs/?page=' + currentPage, { method: 'GET' }),
+          HttpLab.apiRequest('/api/monitoring/logs/' + buildFilterQuery(currentPage), { method: 'GET' }),
         ]);
         const statsRes = results[0];
         const logsRes = results[1];
@@ -181,6 +194,42 @@
     refreshBtn.addEventListener('click', function () {
       loadDashboard(currentPage);
     });
+    if (filterBtn) {
+      filterBtn.addEventListener('click', function () {
+        loadDashboard(1);
+      });
+    }
+    if (exportBtn) {
+      exportBtn.addEventListener('click', async function () {
+        const tokens = HttpLab.getTokens();
+        if (!tokens.access) {
+          HttpLab.showAlert(alertBox, 'warning', 'HTTP 401: Cần đăng nhập bằng tài khoản Admin để xuất CSV.');
+          return;
+        }
+        try {
+          const res = await HttpLab.apiRequest('/api/monitoring/logs/export/' + buildFilterQuery(null), {
+            method: 'GET',
+            headers: { Accept: 'text/csv' },
+          });
+          if (res.status === 200) {
+            const blob = new Blob([res.rawText], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'http_logs.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            HttpLab.showAlert(alertBox, 'success', 'Đã xuất tệp http_logs.csv (' + res.durationMs + ' ms).');
+          } else {
+            HttpLab.showAlert(alertBox, 'danger', HttpLab.formatApiError(res.status, res.data));
+          }
+        } catch (err) {
+          HttpLab.showAlert(alertBox, 'danger', 'Lỗi khi xuất CSV: ' + err.message);
+        }
+      });
+    }
     prevBtn.addEventListener('click', function () {
       if (currentPage > 1) loadDashboard(currentPage - 1);
     });
