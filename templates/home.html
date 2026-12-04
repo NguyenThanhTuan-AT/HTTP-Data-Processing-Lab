@@ -1,14 +1,14 @@
 {% extends 'base.html' %}
-{% block title %}Tổng quan — HTTP Data Processing Lab{% endblock %}
+{% block title %}Bảng API — HTTP Data Processing Lab{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
     <h1>HTTP Data Processing Lab</h1>
-    <p>Phòng thực nghiệm xử lý dữ liệu JSON, xác thực JWT, giám sát metadata HTTP và kiểm chứng bảo mật.</p>
+    <p>Danh mục endpoint kiểm thử của hệ thống — chọn trực tiếp bất kỳ API nào để mở trong HTTP Inspector.</p>
   </div>
   <div class="form-row">
-    <a class="btn btn-primary" href="{% url 'inspector' %}">Mở HTTP Inspector</a>
-    <a class="btn btn-secondary" href="{% url 'login' %}">Đăng nhập JWT</a>
+    <a class="btn btn-primary btn-sm" href="{% url 'inspector' %}">Mở Inspector</a>
+    <a class="btn btn-secondary btn-sm" href="{% url 'security_lab' %}">Mở Security Lab</a>
   </div>
 </header>
 
@@ -16,30 +16,106 @@
   Đang kiểm tra trạng thái phiên làm việc hiện tại...
 </div>
 
-<section class="grid-2">
-  <a class="module-link" href="{% url 'inspector' %}">
-    <span class="module-link-title">HTTP Inspector</span>
-    <span class="module-link-desc">Gửi request thật tới API allowlist, thử JSON sai cú pháp (400), sai token (401), sai method (405) và đo thời gian phản hồi.</span>
-    <span class="module-link-meta">/inspector/</span>
-  </a>
-
-  <a class="module-link" href="{% url 'security_lab' %}">
-    <span class="module-link-title">Security Lab (Stored-XSS)</span>
-    <span class="module-link-desc">Gửi payload XSS vào dữ liệu giả tách biệt và đối chiếu trực tiếp chế độ Đã vá (Escaped + CSP) với Trước vá (Local-only).</span>
-    <span class="module-link-meta">/security-lab/</span>
-  </a>
-
-  <a class="module-link" href="{% url 'dashboard' %}">
-    <span class="module-link-title">Dashboard Giám sát HTTP</span>
-    <span class="module-link-desc">Theo dõi tổng số request, latency trung bình, phân bố Method/Status Code và nhật ký metadata từ middleware.</span>
-    <span class="module-link-meta">/dashboard/ (Admin)</span>
-  </a>
-
-  <a class="module-link" href="{% url 'profile' %}">
-    <span class="module-link-title">Hồ sơ &amp; Quản trị người dùng</span>
-    <span class="module-link-desc">Kiểm thử CRUD tài khoản, so sánh PUT và PATCH, bảo vệ trường read-only và phân quyền Admin.</span>
-    <span class="module-link-meta">/profile/ · /users/</span>
-  </a>
+<section class="card" style="padding: 0; overflow: hidden;">
+  <div class="table-wrap" style="border: none; border-radius: 0;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width: 84px;">Method</th>
+          <th>Endpoint</th>
+          <th style="width: 90px;">Quyền</th>
+          <th>Chức năng kiểm thử</th>
+          <th style="width: 96px;">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="mono">/api/user/</td>
+          <td>Public</td>
+          <td>Đăng ký tài khoản mới, kiểm tra JSON &amp; password hash (201 / 400)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=register">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="mono">/api/login/</td>
+          <td>Public</td>
+          <td>Xác thực username/password, cấp cặp Access &amp; Refresh JWT (200 / 401)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=login">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="mono">/api/token/refresh/</td>
+          <td>Refresh</td>
+          <td>Cấp mới Access Token từ Refresh Token hợp lệ (200 / 401)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=refresh">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="mono">/api/update-profile/</td>
+          <td>User</td>
+          <td>Lấy hồ sơ tài khoản đang đăng nhập bằng Bearer JWT (200 / 401)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=profile_get">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-patch">PATCH</span></td>
+          <td class="mono">/api/update-profile/</td>
+          <td>User</td>
+          <td>Cập nhật một phần hồ sơ, kiểm chứng chặn leo thang <span class="mono">is_staff</span></td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=profile_patch">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-put">PUT</span></td>
+          <td class="mono">/api/update-profile/</td>
+          <td>User</td>
+          <td>Cập nhật toàn phần hồ sơ (bắt buộc trường <span class="mono">email</span>)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=profile_put">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="mono">/api/user/?page=1</td>
+          <td>Admin</td>
+          <td>Danh sách tài khoản phân trang 20 bản ghi/trang (200 / 403)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=users_list">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-delete">DELETE</span></td>
+          <td class="mono">/api/user/{id}/</td>
+          <td>Admin</td>
+          <td>Xóa tài khoản thường (204), bảo vệ admin/superuser (403), ID lạ (404)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=users_delete">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="mono">/api/monitoring/stats/</td>
+          <td>Admin</td>
+          <td>Thống kê tổng request, latency TB, nhóm Method và Status Code</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=monitoring_stats">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="mono">/api/monitoring/logs/?page=1</td>
+          <td>Admin</td>
+          <td>Nhật ký metadata HTTP (không ghi body, query, header hay token)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=monitoring_logs">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="mono">/api/monitoring/prune/</td>
+          <td>Admin</td>
+          <td>Cắt gọn nhật ký cũ theo chính sách retention (max_rows / max_age_days)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=monitoring_prune">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="mono">/lab/ &amp; /lab/entries/</td>
+          <td>Admin</td>
+          <td>Trạng thái &amp; dữ liệu giả lập của phòng thực nghiệm Stored-XSS</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'security_lab' %}">Mở Lab</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </section>
 {% endblock %}
 {% block scripts %}
@@ -51,7 +127,7 @@
       const user = HttpLab.getCachedUser();
       if (tokens.access && user) {
         const role = user.is_staff ? 'Admin' : 'User';
-        HttpLab.showAlert(banner, 'success', 'Đang đăng nhập: ' + user.username + ' (' + role + '). Sẵn sàng kiểm thử.');
+        HttpLab.showAlert(banner, 'success', 'Phiên hiện tại: ' + user.username + ' (' + role + '). Bạn có thể bấm "Test" trên bất kỳ endpoint nào bên dưới.');
       } else if (tokens.access) {
         HttpLab.showAlert(banner, 'info', 'Đã lưu JWT Access Token cục bộ.');
       } else {
