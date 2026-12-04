@@ -49,6 +49,13 @@
           <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=refresh">Test</a></td>
         </tr>
         <tr>
+          <td><span class="badge badge-post">POST</span></td>
+          <td class="mono">/api/logout/</td>
+          <td>User</td>
+          <td>Đăng xuất và thu hồi Refresh Token qua JWT Blacklist (200 / 400)</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=logout">Test</a></td>
+        </tr>
+        <tr>
           <td><span class="badge badge-get">GET</span></td>
           <td class="mono">/api/update-profile/</td>
           <td>User</td>
@@ -94,8 +101,15 @@
           <td><span class="badge badge-get">GET</span></td>
           <td class="mono">/api/monitoring/logs/?page=1</td>
           <td>Admin</td>
-          <td>Nhật ký metadata HTTP (không ghi body, query, header hay token)</td>
+          <td>Nhật ký metadata HTTP (hỗ trợ lọc ?method=&amp;status_code=&amp;route=)</td>
           <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=monitoring_logs">Test</a></td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-get">GET</span></td>
+          <td class="mono">/api/monitoring/logs/export/</td>
+          <td>Admin</td>
+          <td>Xuất nhật ký metadata định dạng text/csv kèm Content-Disposition</td>
+          <td><a class="btn btn-secondary btn-sm" href="{% url 'inspector' %}?endpoint=monitoring_export">Test</a></td>
         </tr>
         <tr>
           <td><span class="badge badge-post">POST</span></td>

@@ -1,7 +1,9 @@
 from datetime import timedelta
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 User = get_user_model()
@@ -9,6 +11,7 @@ User = get_user_model()
 
 class AuthenticationSecurityTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user('sec_user', 'sec_user@example.com', 'Lab-Sec-9274!')
         self.inactive_user = User.objects.create_user(
@@ -58,3 +61,42 @@ class AuthenticationSecurityTests(TestCase):
         self.assertEqual(self.client.get('/lab/').status_code, 403)
         self.assertEqual(self.client.get('/lab/entries/').status_code, 403)
         self.assertEqual(self.client.post('/lab/reset/', {}, format='json').status_code, 403)
+
+    def test_logout_blacklists_refresh_token(self):
+        login_res = self.client.post(
+            '/api/login/',
+            {'username': 'sec_user', 'password': 'Lab-Sec-9274!'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, 200)
+        access = login_res.data['access']
+        refresh = login_res.data['refresh']
+
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {access}')
+        logout_res = self.client.post('/api/logout/', {'refresh': refresh}, format='json')
+        self.assertEqual(logout_res.status_code, 200)
+
+        # Refreshing with a blacklisted refresh token must be rejected with 401.
+        self.client.credentials()
+        retry_refresh = self.client.post('/api/token/refresh/', {'refresh': refresh}, format='json')
+        self.assertEqual(retry_refresh.status_code, 401)
+
+    def test_login_rate_limit_returns_429(self):
+        cache.clear()
+        original_rates = dict(ScopedRateThrottle.THROTTLE_RATES)
+        ScopedRateThrottle.THROTTLE_RATES['login'] = '2/min'
+        try:
+            self.assertEqual(
+                self.client.post('/api/login/', {'username': 'sec_user', 'password': 'wrong'}, format='json').status_code,
+                401,
+            )
+            self.assertEqual(
+                self.client.post('/api/login/', {'username': 'sec_user', 'password': 'wrong'}, format='json').status_code,
+                401,
+            )
+            throttled = self.client.post('/api/login/', {'username': 'sec_user', 'password': 'wrong'}, format='json')
+            self.assertEqual(throttled.status_code, 429)
+            self.assertTrue(throttled.has_header('Retry-After'))
+        finally:
+            ScopedRateThrottle.THROTTLE_RATES = original_rates
+            cache.clear()

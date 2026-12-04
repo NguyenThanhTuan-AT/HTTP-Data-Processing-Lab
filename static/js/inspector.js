@@ -42,6 +42,17 @@
       },
     },
     {
+      id: 'logout',
+      method: 'POST',
+      path: '/api/logout/',
+      role: 'User',
+      shortTitle: 'Đăng xuất (thu hồi Refresh JWT)',
+      desc: 'Yêu cầu Bearer JWT. Đưa refresh token vào blacklist phía server.',
+      sampleBody: {
+        refresh: '<nhap-refresh-token-can-thu-hoi>',
+      },
+    },
+    {
       id: 'profile_get',
       method: 'GET',
       path: '/api/update-profile/',
@@ -102,6 +113,15 @@
       shortTitle: 'Nhật ký HTTP',
       desc: 'Chỉ Admin. Trả danh sách metadata HTTP phân trang.',
       hasPage: true,
+      sampleBody: null,
+    },
+    {
+      id: 'monitoring_export',
+      method: 'GET',
+      path: '/api/monitoring/logs/export/',
+      role: 'Admin',
+      shortTitle: 'Xuất nhật ký CSV (text/csv)',
+      desc: 'Chỉ Admin. Trả dữ liệu định dạng text/csv kèm Content-Disposition.',
       sampleBody: null,
     },
     {
@@ -245,7 +265,7 @@
       pageWrap.classList.toggle('hidden', !spec.hasPage);
       noParamsNote.classList.toggle('hidden', Boolean(spec.hasId || spec.hasPage));
 
-      if (spec.id === 'refresh') {
+      if (spec.id === 'refresh' || spec.id === 'logout') {
         const refresh = HttpLab.getTokens().refresh;
         bodyTextarea.value = JSON.stringify({ refresh: refresh || '' }, null, 2);
       } else if (spec.sampleBody) {

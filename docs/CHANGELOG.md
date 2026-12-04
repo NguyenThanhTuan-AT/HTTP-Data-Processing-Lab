@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0 — Nâng cấp xử lý dữ liệu HTTP, Bảo mật & Đo hiệu suất (04/12/2026)
+
+- Bổ sung lọc Query String cho `GET /api/user/` (`?search=`, `?is_staff=`) và `GET /api/monitoring/logs/` (`?method=`, `?status_code=`, `?route=`).
+- Bổ sung xuất dữ liệu đa định dạng `text/csv` tại `GET /api/monitoring/logs/export/` (có nút **Xuất CSV** và bộ lọc trên Dashboard) và bật `GZipMiddleware` (`Content-Encoding: gzip`).
+- Bổ sung bảo mật HTTP & JWT: `POST /api/logout/` thu hồi Refresh Token qua JWT Blacklist, chống brute-force `POST /api/login/` (`429 Too Many Requests` + `Retry-After`), và các header `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
+- Thêm script đo hiệu suất thực nghiệm cục bộ `scripts/benchmark_local.py` (min/median/p95/max) và nâng bộ kiểm thử lên 31 tests tự động.
+
 ## v0.2.0 — Hoàn thiện MVP hệ thống trên develop (04/12/2026)
 
 - `feature/frontend`: Hoàn thiện giao diện Tổng quan, Đăng ký, Đăng nhập/JWT, Hồ sơ (PUT/PATCH), Quản trị User, HTTP Inspector allowlist, Dashboard Monitoring, Security Lab UI và phục vụ static khi `DEBUG=false`.

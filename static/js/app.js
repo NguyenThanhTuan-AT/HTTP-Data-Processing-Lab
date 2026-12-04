@@ -323,7 +323,19 @@
     renderSessionPill();
     const logoutBtn = document.getElementById('nav-logout-btn');
     if (logoutBtn) {
-      logoutBtn.addEventListener('click', function () {
+      logoutBtn.addEventListener('click', async function () {
+        const tokens = getTokens();
+        if (tokens.access && tokens.refresh) {
+          try {
+            await apiRequest('/api/logout/', {
+              method: 'POST',
+              autoRefresh: false,
+              body: { refresh: tokens.refresh },
+            });
+          } catch (_) {
+            // Proceed to clear local session even if server revoke fails.
+          }
+        }
         clearSession();
         if (typeof global.onHttpLabLogout === 'function') {
           global.onHttpLabLogout();
