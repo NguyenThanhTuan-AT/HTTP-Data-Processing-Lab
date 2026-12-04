@@ -1,0 +1,27 @@
+{% load static %}<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Security Lab — Chế độ ĐÃ VÁ (Patched)</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>
+    body { background: #f8fafc; padding: 14px; min-height: auto; }
+  </style>
+</head>
+<body>
+  <div class="alert alert-success">
+    <strong>CHẾ ĐỘ ĐÃ VÁ (Mặc định):</strong> Django Template auto-escaping (<span class="mono">&#123;&#123; entry.content &#125;&#125;</span>) + <span class="mono">Content-Security-Policy: script-src 'none'</span>. Mã HTML/Script bị vô hiệu hóa thành văn bản thuần.
+  </div>
+  <div id="xss-indicator" class="alert alert-info">
+    Trạng thái DOM sandbox: An toàn — không có script nào được thực thi.
+  </div>
+  <ul style="padding-left: 18px; margin: 0;">
+    {% for entry in entries %}
+      <li style="margin-bottom: 8px;">
+        <strong>{{ entry.author_alias }}</strong>:
+        <span class="mono">{{ entry.content }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>
