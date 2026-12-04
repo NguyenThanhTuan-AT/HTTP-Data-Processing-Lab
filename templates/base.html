@@ -1,3 +1,47 @@
-<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HTTP Data Processing Lab</title></head>
-<body><main>{% block content %}{% endblock %}</main></body></html>
+{% load static %}<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HTTP Data Processing Lab{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="{% url 'home' %}">
+        <span class="brand-badge">HTTP</span>
+        <span class="brand-text">HTTP Data Processing Lab</span>
+      </a>
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <a href="{% url 'home' %}" class="{% if active_nav == 'home' %}active{% endif %}">Tổng quan</a>
+        <a href="{% url 'inspector' %}" class="{% if active_nav == 'inspector' %}active{% endif %}">HTTP Inspector</a>
+        <a href="{% url 'dashboard' %}" class="{% if active_nav == 'dashboard' %}active{% endif %}">Dashboard</a>
+        <a href="{% url 'users' %}" class="{% if active_nav == 'users' %}active{% endif %}">Người dùng</a>
+        <a href="{% url 'profile' %}" class="{% if active_nav == 'profile' %}active{% endif %}">Hồ sơ</a>
+        <a href="{% url 'login' %}" class="{% if active_nav == 'login' %}active{% endif %}">Đăng nhập</a>
+        <a href="{% url 'register' %}" class="{% if active_nav == 'register' %}active{% endif %}">Đăng ký</a>
+      </nav>
+      <div class="session-pill" id="nav-session-box">
+        <span class="session-dot" id="nav-session-dot"></span>
+        <span id="nav-session-label">Chưa đăng nhập</span>
+        <button type="button" class="btn btn-sm btn-ghost hidden" id="nav-logout-btn">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>HTTP Data Processing Lab — Ứng dụng xử lý dữ liệu trong giao thức HTTP</span>
+      <span class="muted">Django + DRF + SimpleJWT + HTML/CSS/JS thuần</span>
+    </div>
+  </footer>
+
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
