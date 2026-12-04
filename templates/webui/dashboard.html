@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Dashboard Monitoring — HTTP Data Processing Lab{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Dashboard Giám sát HTTP (Admin)</h1>
+    <p>Số liệu thực tế từ <span class="mono">/api/monitoring/stats/</span> và <span class="mono">/api/monitoring/logs/</span> (chỉ metadata, không lưu body hay token).</p>
+  </div>
+  <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới dữ liệu</button>
+</section>
+
+<div id="dash-alert" class="hidden"></div>
+
+<section class="grid-4" style="margin-bottom: 18px;">
+  <div class="kpi-card">
+    <div class="kpi-label">Tổng số Request đã ghi</div>
+    <div id="kpi-total-count" class="kpi-value">—</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Thời gian phản hồi TB</div>
+    <div id="kpi-avg-duration" class="kpi-value">—</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Số HTTP Method ghi nhận</div>
+    <div id="kpi-method-types" class="kpi-value">—</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Số mã Status Code</div>
+    <div id="kpi-status-types" class="kpi-value">—</div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <article class="card">
+    <h2 class="card-title">Phân bố theo HTTP Method</h2>
+    <div id="chart-by-method" class="bar-list">
+      <p class="muted small">Chưa có dữ liệu.</p>
+    </div>
+  </article>
+  <article class="card">
+    <h2 class="card-title">Phân bố theo HTTP Status Code</h2>
+    <div id="chart-by-status" class="bar-list">
+      <p class="muted small">Chưa có dữ liệu.</p>
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Nhật ký Metadata HTTP gần đây</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Thời điểm</th>
+          <th>Method</th>
+          <th>Route Pattern</th>
+          <th>Status</th>
+          <th>Duration (ms)</th>
+        </tr>
+      </thead>
+      <tbody id="dash-logs-tbody">
+        <tr><td colspan="6" class="muted">Đang tải nhật ký...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination">
+    <span id="dash-page-info" class="small muted">Trang 1</span>
+    <div class="form-row">
+      <button id="dash-prev-btn" type="button" class="btn btn-secondary btn-sm" disabled>Trang trước</button>
+      <button id="dash-next-btn" type="button" class="btn btn-secondary btn-sm" disabled>Trang sau</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}
