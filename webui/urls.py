@@ -6,6 +6,7 @@ from .views import (
     login_page,
     profile_page,
     register_page,
+    security_lab_page,
     static_asset,
     users_page,
 )
@@ -18,5 +19,6 @@ urlpatterns = [
     path('users/', users_page, name='users'),
     path('inspector/', inspector_page, name='inspector'),
     path('dashboard/', dashboard_page, name='dashboard'),
+    path('security-lab/', security_lab_page, name='security_lab'),
     path('static/<path:path>', static_asset, name='webui_static'),
 ]

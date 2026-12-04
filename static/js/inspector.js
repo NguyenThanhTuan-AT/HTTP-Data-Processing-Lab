@@ -102,11 +102,30 @@
       sampleBody: null,
     },
     {
+      id: 'monitoring_prune',
+      method: 'POST',
+      path: '/api/monitoring/prune/',
+      label: 'POST /api/monitoring/prune/ — Dọn log cũ theo retention (Admin)',
+      desc: 'Chỉ Admin. Xóa bản ghi HttpLog vượt quá max_rows hoặc cũ hơn max_age_days.',
+      sampleBody: {
+        max_rows: 5000,
+        max_age_days: 30,
+      },
+    },
+    {
       id: 'security_lab',
       method: 'GET',
       path: '/lab/',
       label: 'GET /lab/ — Trạng thái Security Lab (Admin)',
-      desc: 'Chỉ Admin. Hiện trả 501 Not Implemented trong bộ khung baseline.',
+      desc: 'Chỉ Admin. Trả trạng thái sẵn sàng của Security Lab và số bản ghi giả lập.',
+      sampleBody: null,
+    },
+    {
+      id: 'security_lab_entries',
+      method: 'GET',
+      path: '/lab/entries/',
+      label: 'GET /lab/entries/ — Danh sách dữ liệu giả Security Lab (Admin)',
+      desc: 'Chỉ Admin. Xem danh sách bản ghi giả lập và bản preview đã escape.',
       sampleBody: null,
     },
   ];

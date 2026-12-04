@@ -19,6 +19,6 @@ User kế thừa Django AbstractUser (`accounts_user`), khóa BigAutoField id. M
 
 Quan hệ kế thừa: User ↔ Group và User ↔ Permission qua bảng many-to-many. Không dùng bảng role riêng. Các bảng auth_permission, auth_group, django_content_type, django_session, django_admin_log do Django quản lý.
 
-`monitoring_httplog`: id BigAutoField PK; created_at datetime auto_now_add có index; method varchar(16); route varchar(200); status_code positive small int; duration_ms float ≥0 do middleware tạo. Không có FK tới User, không ghi IP/header/query/body/token. Nhật ký phục vụ thực nghiệm cục bộ; chưa có policy xóa định kỳ.
+`monitoring_httplog`: id BigAutoField PK; created_at datetime auto_now_add có index; method varchar(16); route varchar(200); status_code positive small int; duration_ms float ≥0 do middleware tạo. Không có FK tới User, không ghi IP/header/query/body/token. Hỗ trợ retention qua `monitoring.services.prune_old_logs` (mặc định 5000 dòng / 30 ngày).
 
-Security Lab chưa có model; không tái sử dụng tài khoản thật cho dữ liệu XSS. Không đưa db.sqlite3 hoặc dữ liệu cá nhân lên GitHub/Drive. Migrations phải commit. Sau clone chạy migrate; không chia sẻ database nhị phân giữa thành viên.
+`security_lab_labentry` (`security_lab/migrations/0001_initial.py`): id BigAutoField PK; author_alias varchar(60); content text (tối đa 1000); is_seed bool; created_at datetime auto_now_add. Bảng dữ liệu giả lập độc lập cho thực nghiệm XSS, không liên kết tới `accounts_user`. Không đưa db.sqlite3 hoặc dữ liệu cá nhân lên GitHub/Drive. Migrations phải commit. Sau clone chạy migrate; không chia sẻ database nhị phân giữa thành viên.
