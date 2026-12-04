@@ -1,0 +1,31 @@
+{% load static %}<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Security Lab — Mô phỏng TRƯỚC KHI VÁ (Local Only)</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>
+    body { background: #fff7ed; padding: 14px; min-height: auto; }
+  </style>
+</head>
+<body>
+  <div class="alert alert-danger">
+    <strong>CẢNH BÁO — MÔ PHỎNG LỖ HỔNG STORED-XSS (Chỉ chạy local với dữ liệu giả):</strong>
+    Trang này cố ý dùng <span class="mono">|safe</span> để minh họa tác động khi bỏ qua bước escape đầu ra. Không chứa dữ liệu hay token thật.
+  </div>
+  <div id="xss-indicator" class="alert alert-warning">
+    Trạng thái DOM sandbox: Đang chờ kiểm tra payload (biến giả lập: <span class="mono">DEMO_SIMULATED_SESSION</span>).
+  </div>
+  <script>
+    window.DEMO_SIMULATED_SESSION = 'SIMULATED-LOCAL-SESSION-TOKEN-NOT-REAL';
+  </script>
+  <ul style="padding-left: 18px; margin: 0;">
+    {% for entry in entries %}
+      <li style="margin-bottom: 8px;">
+        <strong>{{ entry.author_alias }}</strong>:
+        <span>{{ entry.content|safe }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+</body>
+</html>
