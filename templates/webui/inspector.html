@@ -5,93 +5,84 @@
 <header class="page-header">
   <div>
     <h1>HTTP Inspector</h1>
-    <p>Gửi HTTP Request trực tiếp đến allowlist API nội bộ, quan sát Header (đã che token), JSON Body và thời gian phản hồi.</p>
+    <p>Gửi request thật đến allowlist nội bộ, kiểm chứng mã trạng thái HTTP, header (đã che token) và độ trễ.</p>
   </div>
 </header>
 
 <div id="inspector-alert" class="hidden"></div>
 
-<div class="grid-2">
-  <section class="card">
-    <h2 class="card-title">Request</h2>
-    <form id="inspector-form" class="form-stack">
-      <div class="form-group">
-        <label for="insp-endpoint">API nội bộ (Allowlist)</label>
-        <select id="insp-endpoint" class="form-control"></select>
-        <span id="insp-endpoint-desc" class="small muted"></span>
-      </div>
+<form id="inspector-form">
+  <div class="request-bar">
+    <select id="insp-method" class="form-control mono" aria-label="HTTP Method">
+      <option value="GET">GET</option>
+      <option value="POST">POST</option>
+      <option value="PUT">PUT</option>
+      <option value="PATCH">PATCH</option>
+      <option value="DELETE">DELETE</option>
+    </select>
 
-      <div class="grid-2" style="gap: 10px;">
-        <div class="form-group">
-          <label for="insp-method">Method</label>
-          <select id="insp-method" class="form-control mono">
-            <option value="GET">GET</option>
-            <option value="POST">POST</option>
-            <option value="PUT">PUT</option>
-            <option value="PATCH">PATCH</option>
-            <option value="DELETE">DELETE</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="insp-auth-mode">Authorization</label>
-          <select id="insp-auth-mode" class="form-control">
-            <option value="session">Dùng JWT phiên hiện tại</option>
-            <option value="none">Không gửi Header (401)</option>
-            <option value="invalid">Token sai định dạng (401)</option>
-          </select>
-        </div>
-      </div>
+    <select id="insp-endpoint" class="form-control mono" aria-label="API nội bộ allowlist"></select>
 
-      <div class="grid-2" style="gap: 10px;">
-        <div id="insp-id-wrap" class="form-group hidden">
-          <label for="insp-path-id">Tham số {id}</label>
-          <input id="insp-path-id" class="form-control mono" type="number" min="1" value="1">
-        </div>
-        <div id="insp-page-wrap" class="form-group hidden">
-          <label for="insp-query-page">Query ?page=</label>
-          <input id="insp-query-page" class="form-control mono" type="number" min="1" value="1">
-        </div>
-      </div>
+    <select id="insp-auth-mode" class="form-control" aria-label="Chế độ xác thực">
+      <option value="session">Auth: JWT hiện tại</option>
+      <option value="none">Auth: Không gửi (401)</option>
+      <option value="invalid">Auth: Token sai (401)</option>
+    </select>
 
-      <div class="form-group">
-        <label for="insp-body">Body (JSON)</label>
-        <textarea id="insp-body" class="form-control mono" rows="7" placeholder='{"key": "value"}'></textarea>
+    <button id="insp-send-btn" type="submit" class="btn btn-primary">Gửi Request</button>
+  </div>
+
+  <div class="request-subbar">
+    <span id="insp-endpoint-desc" class="small muted"></span>
+    <div id="insp-id-wrap" class="form-row hidden">
+      <label for="insp-path-id" class="small muted">{id}:</label>
+      <input id="insp-path-id" class="form-control mono" type="number" min="1" value="1" style="width: 90px; min-height: 28px; padding: 3px 8px;">
+    </div>
+    <div id="insp-page-wrap" class="form-row hidden">
+      <label for="insp-query-page" class="small muted">?page=</label>
+      <input id="insp-query-page" class="form-control mono" type="number" min="1" value="1" style="width: 80px; min-height: 28px; padding: 3px 8px;">
+    </div>
+  </div>
+
+  <div class="split-workbench">
+    <section class="workbench-pane">
+      <div class="form-row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 class="card-title" style="margin: 0;">Request Body (JSON)</h2>
         <div class="form-row">
           <button id="insp-fill-valid-btn" type="button" class="btn btn-secondary btn-sm">Mẫu hợp lệ</button>
-          <button id="insp-fill-broken-btn" type="button" class="btn btn-secondary btn-sm">JSON lỗi cú pháp (400)</button>
+          <button id="insp-fill-broken-btn" type="button" class="btn btn-secondary btn-sm">JSON lỗi (400)</button>
+        </div>
+      </div>
+      <textarea id="insp-body" class="form-control mono" rows="12" placeholder='{"key": "value"}'></textarea>
+    </section>
+
+    <section class="workbench-pane">
+      <div class="form-row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 class="card-title" style="margin: 0;">Response</h2>
+        <div class="form-row small">
+          <span id="insp-status-badge" class="badge badge-neutral">Chưa gửi</span>
+          <span id="insp-duration" class="mono muted">—</span>
         </div>
       </div>
 
-      <div class="form-row">
-        <button id="insp-send-btn" type="submit" class="btn btn-primary">Gửi Request</button>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="res-body">Body</button>
+        <button type="button" class="tab-btn" data-tab="res-headers">Headers</button>
+        <button type="button" class="tab-btn" data-tab="req-raw">Raw Request</button>
       </div>
-    </form>
-  </section>
 
-  <section class="card">
-    <h2 class="card-title">Response</h2>
-    <div class="meta-strip">
-      <span>Status: <span id="insp-status-badge" class="badge badge-neutral">Chưa gửi</span></span>
-      <span>Latency: <strong id="insp-duration" class="mono">—</strong></span>
-    </div>
-
-    <div class="tabs" role="tablist">
-      <button type="button" class="tab-btn active" data-tab="res-body">Body</button>
-      <button type="button" class="tab-btn" data-tab="res-headers">Headers</button>
-      <button type="button" class="tab-btn" data-tab="req-raw">Raw Request</button>
-    </div>
-
-    <div id="tab-res-body">
-      <pre id="insp-res-body-box" class="code-box">Chọn endpoint bên trái và nhấn "Gửi Request".</pre>
-    </div>
-    <div id="tab-res-headers" class="hidden">
-      <pre id="insp-res-headers-box" class="code-box">{}</pre>
-    </div>
-    <div id="tab-req-raw" class="hidden">
-      <pre id="insp-req-raw-box" class="code-box">Chưa có request nào được gửi.</pre>
-    </div>
-  </section>
-</div>
+      <div id="tab-res-body">
+        <pre id="insp-res-body-box" class="code-box">Chọn endpoint phía trên và nhấn "Gửi Request".</pre>
+      </div>
+      <div id="tab-res-headers" class="hidden">
+        <pre id="insp-res-headers-box" class="code-box">{}</pre>
+      </div>
+      <div id="tab-req-raw" class="hidden">
+        <pre id="insp-req-raw-box" class="code-box">Chưa có request nào được gửi.</pre>
+      </div>
+    </section>
+  </div>
+</form>
 
 <section class="card">
   <h2 class="card-title">Lịch sử phiên kiểm thử</h2>
@@ -103,7 +94,7 @@
           <th>Method</th>
           <th>Endpoint</th>
           <th>Status</th>
-          <th>Thời gian</th>
+          <th>Latency</th>
         </tr>
       </thead>
       <tbody id="insp-history-tbody">
