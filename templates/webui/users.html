@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Quản lý người dùng — HTTP Data Processing Lab{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>Quản lý người dùng (Admin)</h1>
+    <p>Truy xuất danh sách phân trang <span class="mono">GET /api/user/?page=</span> và xóa tài khoản thường <span class="mono">DELETE /api/user/{id}/</span>.</p>
+  </div>
+  <button id="users-refresh-btn" type="button" class="btn btn-secondary btn-sm">Tải lại danh sách</button>
+</section>
+
+<div id="users-alert" class="hidden"></div>
+
+<section class="card">
+  <div class="page-header" style="margin-bottom: 12px;">
+    <h2 class="card-title" style="margin: 0;">Danh sách tài khoản</h2>
+    <div class="form-row">
+      <input id="delete-by-id-input" class="form-control" type="number" min="1" placeholder="ID cần xóa thử (vd: 99999)" style="width: 210px;">
+      <button id="delete-by-id-btn" type="button" class="btn btn-danger btn-sm">Xóa theo ID (test 403/404)</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Họ tên</th>
+          <th>Vai trò</th>
+          <th>Trạng thái</th>
+          <th>Thao tác</th>
+        </tr>
+      </thead>
+      <tbody id="users-tbody">
+        <tr><td colspan="7" class="muted">Đang tải dữ liệu...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination">
+    <span id="users-page-info" class="small muted">Trang 1</span>
+    <div class="form-row">
+      <button id="users-prev-btn" type="button" class="btn btn-secondary btn-sm" disabled>Trang trước</button>
+      <button id="users-next-btn" type="button" class="btn btn-secondary btn-sm" disabled>Trang sau</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/users.js' %}"></script>
+{% endblock %}
