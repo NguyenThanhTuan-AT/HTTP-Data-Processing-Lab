@@ -9,7 +9,7 @@ Người dùng yêu cầu 4 người quyền ngang nhau. Không suy ra vai trò 
 | TV3 | Chờ | Chờ | Chờ | Chưa | Chưa | Chưa | Chưa | Chưa |
 | TV4 | Chờ | Chờ | Chờ | Chưa | Chưa | Chưa | Chưa | Chưa |
 
-Đã biết tài khoản kết nối NguyenThanhTuan-AT và link người dùng gửi canhhtungg, nhưng chưa được gán TV. Chưa gửi lời mời hoặc tin nhắn cho ai.
+Đã biết tài khoản kết nối NguyenThanhTuan-AT và link người dùng gửi canhhtungg, nhưng chưa được gán TV. Đã quan sát lời mời GitHub có sẵn cho canhhtungg đang chờ chấp nhận; trợ lý không gửi lời mời này. Chưa gửi tin nhắn cho ai, chưa xác minh đủ 4 quyền Admin.
 
 ## Nội dung từng người tự điền
 
