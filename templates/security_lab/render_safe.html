@@ -1,24 +1,24 @@
 {% load static %}<!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="{{ theme|default:'light' }}">
 <head>
   <meta charset="utf-8">
-  <title>Security Lab — Chế độ ĐÃ VÁ (Patched)</title>
+  <title>Security Lab — Đã vá</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <style>
-    body { background: #f8fafc; padding: 14px; min-height: auto; }
+    body { background: var(--bg); color: var(--text); padding: 14px; min-height: auto; }
+    .alert { white-space: normal; margin-bottom: 10px; }
+    .entry-list { list-style: none; padding: 0; margin: 12px 0 0 0; display: flex; flex-direction: column; gap: 8px; }
+    .entry-item { padding: 9px 12px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg-subtle); font-size: 13px; word-break: break-word; }
+    .entry-author { font-weight: 600; margin-right: 6px; color: var(--text); }
   </style>
 </head>
 <body>
-  <div class="alert alert-success">
-    <strong>CHẾ ĐỘ ĐÃ VÁ (Mặc định):</strong> Django Template auto-escaping (<span class="mono">&#123;&#123; entry.content &#125;&#125;</span>) + <span class="mono">Content-Security-Policy: script-src 'none'</span>. Mã HTML/Script bị vô hiệu hóa thành văn bản thuần.
-  </div>
-  <div id="xss-indicator" class="alert alert-info">
-    Trạng thái DOM sandbox: An toàn — không có script nào được thực thi.
-  </div>
-  <ul style="padding-left: 18px; margin: 0;">
+  <div class="alert alert-success"><strong>Đã vá (Escaped + CSP):</strong> Auto-escaping mặc định (<span class="mono">&#123;&#123; entry.content &#125;&#125;</span>) kết hợp <span class="mono">script-src 'none'</span>.</div>
+  <div id="xss-indicator" class="alert alert-info">Trạng thái DOM sandbox: An toàn — không có script nào được thực thi.</div>
+  <ul class="entry-list">
     {% for entry in entries %}
-      <li style="margin-bottom: 8px;">
-        <strong>{{ entry.author_alias }}</strong>:
+      <li class="entry-item">
+        <span class="entry-author">{{ entry.author_alias }}:</span>
         <span class="mono">{{ entry.content }}</span>
       </li>
     {% endfor %}
