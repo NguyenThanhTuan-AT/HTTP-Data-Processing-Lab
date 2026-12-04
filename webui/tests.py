@@ -13,6 +13,7 @@ class WebUiTests(TestCase):
             ('/users/', 'Quản lý người dùng'),
             ('/inspector/', 'HTTP Inspector'),
             ('/dashboard/', 'Dashboard Giám sát HTTP'),
+            ('/security-lab/', 'Security Lab'),
         ]
         for url, heading in routes:
             with self.subTest(url=url):
@@ -50,7 +51,9 @@ class WebUiTests(TestCase):
             '/api/update-profile/',
             '/api/monitoring/logs/',
             '/api/monitoring/stats/',
+            '/api/monitoring/prune/',
             '/lab/',
+            '/lab/entries/',
         ]:
             self.assertIn(endpoint, inspector_js)
         self.assertNotIn('http://', inspector_js)

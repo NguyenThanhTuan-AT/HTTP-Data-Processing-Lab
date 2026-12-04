@@ -58,10 +58,11 @@
   <article class="card">
     <h2 class="card-title">4. Phòng thực nghiệm Bảo mật (Security Lab)</h2>
     <p class="muted small">
-      Điểm tích hợp thực nghiệm bảo mật HTTP/XSS trên dữ liệu giả tách biệt (<span class="mono">/lab/</span>),
-      hiện đang chờ module bảo mật hoàn thiện (API trả <span class="mono">501</span>).
+      Thực nghiệm Stored-XSS cục bộ trên dữ liệu giả tách biệt (<span class="mono">/lab/</span>), so sánh trực tiếp chế độ đã vá mặc định và mô phỏng trước khi vá.
     </p>
-    <p class="small muted">Giao diện web hiện tại sử dụng DOM API (<span class="mono">textContent</span>) và không dùng <span class="mono">innerHTML</span> cho dữ liệu API.</p>
+    <div class="form-row">
+      <a class="btn btn-secondary btn-sm" href="{% url 'security_lab' %}">Mở Security Lab (/security-lab/)</a>
+    </div>
   </article>
 </section>
 {% endblock %}
