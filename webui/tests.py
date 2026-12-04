@@ -14,6 +14,7 @@ class WebUiTests(TestCase):
             ('/inspector/', 'HTTP Inspector'),
             ('/dashboard/', 'Dashboard Giám sát HTTP'),
             ('/security-lab/', 'Security Lab'),
+            ('/settings/', 'Cài đặt'),
         ]
         for url, heading in routes:
             with self.subTest(url=url):
@@ -23,9 +24,11 @@ class WebUiTests(TestCase):
                 self.assertContains(response, '<title>HTTP Data Processing Lab</title>')
                 self.assertContains(response, '/static/css/app.css')
                 self.assertContains(response, '/static/js/app.js')
-                self.assertContains(response, 'data-theme-choice="light"')
-                self.assertContains(response, 'data-theme-choice="dark"')
-                self.assertContains(response, 'data-theme-choice="system"')
+
+        settings_res = self.client.get('/settings/')
+        self.assertContains(settings_res, 'data-theme-choice="light"')
+        self.assertContains(settings_res, 'data-theme-choice="dark"')
+        self.assertContains(settings_res, 'data-theme-choice="system"')
 
     def test_static_js_avoids_inner_html_sink(self):
         js_dir = Path(settings.BASE_DIR) / 'static' / 'js'

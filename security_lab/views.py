@@ -80,6 +80,9 @@ def lab_render(request):
     ensure_seed_entries()
     mode = request.GET.get('mode', 'safe').strip().lower()
     confirm = request.GET.get('confirm', '').strip().lower()
+    theme = request.GET.get('theme', 'light').strip().lower()
+    if theme not in {'light', 'dark'}:
+        theme = 'light'
     entries = LabEntry.objects.all()
 
     if mode == 'unsafe':
@@ -90,11 +93,11 @@ def lab_render(request):
                 {'reason': 'Chế độ mô phỏng lỗ hổng chỉ được phép chạy cục bộ (127.0.0.1/localhost) khi có xác nhận tường minh.'},
                 status=403,
             )
-        response = render(request, 'security_lab/render_unsafe.html', {'entries': entries})
+        response = render(request, 'security_lab/render_unsafe.html', {'entries': entries, 'theme': theme})
         response['X-XSS-Lab-Mode'] = 'vulnerable-local-only'
         return response
 
-    response = render(request, 'security_lab/render_safe.html', {'entries': entries})
+    response = render(request, 'security_lab/render_safe.html', {'entries': entries, 'theme': theme})
     response['X-XSS-Lab-Mode'] = 'patched-escaped'
     response['Content-Security-Policy'] = "default-src 'self'; script-src 'none'; object-src 'none'"
     return response

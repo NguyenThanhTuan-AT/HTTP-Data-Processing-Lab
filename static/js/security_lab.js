@@ -19,13 +19,14 @@
     let currentMode = 'safe';
 
     function reloadFrame() {
-      const cacheBust = '&t=' + Date.now();
+      const theme = document.documentElement.getAttribute('data-theme') || 'light';
+      const suffix = '&theme=' + encodeURIComponent(theme) + '&t=' + Date.now();
       if (currentMode === 'unsafe') {
-        previewFrame.src = '/lab/render/?mode=unsafe&confirm=local' + cacheBust;
-        modeNote.textContent = 'Đang tải /lab/render/?mode=unsafe&confirm=local (chỉ chạy từ 127.0.0.1/localhost) để quan sát payload thực thi trên biến giả lập.';
+        previewFrame.src = '/lab/render/?mode=unsafe&confirm=local' + suffix;
+        modeNote.textContent = '/lab/render/?mode=unsafe&confirm=local';
       } else {
-        previewFrame.src = '/lab/render/?mode=safe' + cacheBust;
-        modeNote.textContent = 'Đang tải /lab/render/?mode=safe — Django auto-escaping + CSP ngăn toàn bộ script thực thi.';
+        previewFrame.src = '/lab/render/?mode=safe' + suffix;
+        modeNote.textContent = '/lab/render/?mode=safe';
       }
     }
 
@@ -143,6 +144,7 @@
     });
 
     window.onHttpLabLogout = loadEntries;
+    reloadFrame();
     loadEntries();
   });
 })();
