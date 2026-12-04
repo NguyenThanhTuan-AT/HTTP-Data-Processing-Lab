@@ -1,60 +1,59 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Security Lab (Stored-XSS) — HTTP Data Processing Lab{% endblock %}
+{% block title %}Security Lab — HTTP Data Processing Lab{% endblock %}
 {% block content %}
-<section class="page-header">
+<header class="page-header">
   <div>
-    <h1>Security Lab — Thực nghiệm Stored-XSS (Local-only)</h1>
-    <p>So sánh cơ chế xử lý dữ liệu HTTP HTML Response giữa <strong>Chế độ Đã Vá (Mặc định)</strong> và <strong>Mô phỏng Trước Khi Vá</strong> trên dữ liệu giả tách biệt.</p>
+    <h1>Security Lab</h1>
+    <p>Thực nghiệm Stored-XSS trên dữ liệu giả tách biệt — đối chiếu chế độ Đã vá (mặc định) và Trước vá (cục bộ).</p>
   </div>
   <button id="lab-reset-btn" type="button" class="btn btn-secondary btn-sm">Khôi phục dữ liệu mẫu</button>
-</section>
+</header>
 
 <div id="lab-alert" class="hidden"></div>
 
 <div class="grid-2">
   <section class="card">
-    <h2 class="card-title">1. Gửi dữ liệu giả lập (POST /lab/entries/)</h2>
-    <p class="small muted">Yêu cầu JWT Admin (<span class="mono">is_staff=true</span>). Dữ liệu lưu trong bảng riêng <span class="mono">security_lab_labentry</span>, tách biệt hoàn toàn khỏi tài khoản thật.</p>
+    <h2 class="card-title">Dữ liệu giả lập (<span class="mono">POST /lab/entries/</span>)</h2>
     <form id="lab-entry-form" class="form-stack">
       <div class="form-group">
-        <label for="lab-alias">Tên giả lập (author_alias)</label>
+        <label for="lab-alias">Tên giả lập</label>
         <input id="lab-alias" class="form-control" type="text" maxlength="60" value="attacker_sim">
       </div>
       <div class="form-group">
-        <label for="lab-content">Nội dung / Payload HTTP</label>
-        <textarea id="lab-content" class="form-control mono" rows="4" required placeholder="Nhập văn bản thường hoặc payload XSS mẫu..."></textarea>
-        <div class="form-row" style="margin-top: 4px;">
-          <button id="lab-preset-img-btn" type="button" class="btn btn-secondary btn-sm">Điền payload &lt;img onerror&gt;</button>
-          <button id="lab-preset-script-btn" type="button" class="btn btn-secondary btn-sm">Điền payload &lt;script&gt;</button>
+        <label for="lab-content">Nội dung / Payload</label>
+        <textarea id="lab-content" class="form-control mono" rows="4" required placeholder="Nhập văn bản thường hoặc chọn payload mẫu..."></textarea>
+        <div class="form-row">
+          <button id="lab-preset-img-btn" type="button" class="btn btn-secondary btn-sm">Mẫu &lt;img onerror&gt;</button>
+          <button id="lab-preset-script-btn" type="button" class="btn btn-secondary btn-sm">Mẫu &lt;script&gt;</button>
         </div>
       </div>
       <div class="form-row">
-        <button id="lab-submit-btn" type="submit" class="btn btn-primary">Lưu vào Security Lab</button>
+        <button id="lab-submit-btn" type="submit" class="btn btn-primary">Lưu bản ghi</button>
       </div>
     </form>
 
-    <hr style="border: none; border-top: 1px solid var(--border); margin: 18px 0;">
-    <h3 class="card-title" style="font-size: 1rem;">Danh sách bản ghi giả lập hiện có</h3>
+    <hr class="divider">
+    <h3 class="card-title">Bản ghi hiện có</h3>
     <div id="lab-entries-list" class="form-stack small">
       <p class="muted">Đang tải danh sách bản ghi...</p>
     </div>
   </section>
 
   <section class="card">
-    <h2 class="card-title">2. Kiểm chứng phản hồi HTTP HTML (Trước vá vs Sau vá)</h2>
+    <h2 class="card-title">Kết quả render HTML</h2>
     <div class="tabs" role="tablist">
-      <button id="lab-mode-safe-btn" type="button" class="tab-btn active">Sau khi vá (Mặc định — Escaped)</button>
-      <button id="lab-mode-unsafe-btn" type="button" class="tab-btn">Trước khi vá (Local-only — |safe)</button>
+      <button id="lab-mode-safe-btn" type="button" class="tab-btn active">Sau khi vá (Escaped + CSP)</button>
+      <button id="lab-mode-unsafe-btn" type="button" class="tab-btn">Trước khi vá (Local-only)</button>
     </div>
     <p id="lab-mode-note" class="small muted">
-      Đang tải <span class="mono">/lab/render/?mode=safe</span> — Mọi ký tự HTML đặc biệt đều được escape thành thực thể văn bản và chặn script qua CSP.
+      Đang hiển thị <span class="mono">/lab/render/?mode=safe</span> — escape mặc định và chặn thực thi script.
     </p>
     <iframe
       id="lab-preview-frame"
       title="Security Lab Sandbox Preview"
       src="/lab/render/?mode=safe"
-      style="width: 100%; min-height: 320px; border: 1px solid var(--border); border-radius: 8px; background: #ffffff;"
+      style="width: 100%; min-height: 340px; border: 1px solid var(--border); border-radius: 6px; background: #ffffff;"
     ></iframe>
   </section>
 </div>
