@@ -2,45 +2,45 @@
 {% load static %}
 {% block title %}Đăng nhập — HTTP Data Processing Lab{% endblock %}
 {% block content %}
-<section class="page-header">
+<header class="page-header">
   <div>
-    <h1>Đăng nhập &amp; Quản lý JWT</h1>
-    <p>Xác thực bằng <span class="mono">POST /api/login/</span> để nhận cặp <span class="mono">access</span> và <span class="mono">refresh</span> token.</p>
+    <h1>Đăng nhập</h1>
+    <p>Xác thực bằng <span class="mono">POST /api/login/</span> và làm mới token qua <span class="mono">POST /api/token/refresh/</span>.</p>
   </div>
-</section>
+</header>
 
 <div class="grid-2">
   <section class="card">
-    <h2 class="card-title">Đăng nhập hệ thống</h2>
+    <h2 class="card-title">Thông tin tài khoản</h2>
     <div id="login-alert" class="hidden"></div>
     <form id="login-form" class="form-stack">
       <div class="form-group">
-        <label for="login-username">Tên đăng nhập (username) *</label>
+        <label for="login-username">Tên đăng nhập</label>
         <input id="login-username" name="username" class="form-control" type="text" required autocomplete="username">
       </div>
       <div class="form-group">
-        <label for="login-password">Mật khẩu *</label>
+        <label for="login-password">Mật khẩu</label>
         <input id="login-password" name="password" class="form-control" type="password" required autocomplete="current-password">
       </div>
       <div class="form-row">
-        <button id="login-submit" type="submit" class="btn btn-primary">Đăng nhập (POST)</button>
-        <a class="btn btn-secondary" href="{% url 'register' %}">Đăng ký mới</a>
+        <button id="login-submit" type="submit" class="btn btn-primary">Đăng nhập</button>
+        <a class="btn btn-secondary" href="{% url 'register' %}">Tạo tài khoản</a>
       </div>
     </form>
   </section>
 
   <section class="card">
-    <h2 class="card-title">Trạng thái phiên JWT hiện tại</h2>
+    <h2 class="card-title">Phiên JWT</h2>
     <div id="token-alert" class="hidden"></div>
     <div class="form-stack">
       <div class="small">
         <div><strong>Access Token:</strong> <span id="token-access-state" class="muted">Chưa có</span></div>
-        <div><strong>Hết hạn lúc:</strong> <span id="token-access-exp" class="muted">—</span></div>
+        <div><strong>Hết hạn:</strong> <span id="token-access-exp" class="muted">—</span></div>
         <div><strong>Refresh Token:</strong> <span id="token-refresh-state" class="muted">Chưa có</span></div>
       </div>
       <div class="form-row">
-        <button id="refresh-token-btn" type="button" class="btn btn-secondary btn-sm">Làm mới Access Token (POST /api/token/refresh/)</button>
-        <button id="clear-token-btn" type="button" class="btn btn-danger btn-sm">Xóa phiên cục bộ</button>
+        <button id="refresh-token-btn" type="button" class="btn btn-secondary btn-sm">Làm mới Token</button>
+        <button id="clear-token-btn" type="button" class="btn btn-danger btn-sm">Xóa phiên</button>
       </div>
       <pre id="login-response-box" class="code-box">Chưa có thao tác nào.</pre>
     </div>

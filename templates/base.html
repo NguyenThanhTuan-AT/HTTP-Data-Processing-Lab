@@ -7,40 +7,78 @@
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Điều hướng hệ thống">
       <a class="brand" href="{% url 'home' %}">
-        <span class="brand-badge">HTTP</span>
-        <span class="brand-text">HTTP Data Processing Lab</span>
+        <span class="brand-mark">HTTP</span>
+        <span class="brand-title">HTTP Data Processing Lab</span>
       </a>
-      <nav class="nav-links" aria-label="Điều hướng chính">
-        <a href="{% url 'home' %}" class="{% if active_nav == 'home' %}active{% endif %}">Tổng quan</a>
-        <a href="{% url 'inspector' %}" class="{% if active_nav == 'inspector' %}active{% endif %}">HTTP Inspector</a>
-        <a href="{% url 'dashboard' %}" class="{% if active_nav == 'dashboard' %}active{% endif %}">Dashboard</a>
-        <a href="{% url 'security_lab' %}" class="{% if active_nav == 'security_lab' %}active{% endif %}">Security Lab</a>
-        <a href="{% url 'users' %}" class="{% if active_nav == 'users' %}active{% endif %}">Người dùng</a>
-        <a href="{% url 'profile' %}" class="{% if active_nav == 'profile' %}active{% endif %}">Hồ sơ</a>
-        <a href="{% url 'login' %}" class="{% if active_nav == 'login' %}active{% endif %}">Đăng nhập</a>
-        <a href="{% url 'register' %}" class="{% if active_nav == 'register' %}active{% endif %}">Đăng ký</a>
-      </nav>
-      <div class="session-pill" id="nav-session-box">
-        <span class="session-dot" id="nav-session-dot"></span>
-        <span id="nav-session-label">Chưa đăng nhập</span>
+
+      <div class="nav-section">
+        <div class="nav-section-title">Thực nghiệm</div>
+        <nav class="nav-list">
+          <a href="{% url 'home' %}" class="nav-item {% if active_nav == 'home' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+            <span>Tổng quan</span>
+          </a>
+          <a href="{% url 'inspector' %}" class="nav-item {% if active_nav == 'inspector' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9l3 3-3 3"/><path d="M13 15h3"/><rect x="3" y="4" width="18" height="16" rx="2"/></svg>
+            <span>HTTP Inspector</span>
+          </a>
+          <a href="{% url 'security_lab' %}" class="nav-item {% if active_nav == 'security_lab' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/></svg>
+            <span>Security Lab</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-title">Giám sát &amp; Quản trị</div>
+        <nav class="nav-list">
+          <a href="{% url 'dashboard' %}" class="nav-item {% if active_nav == 'dashboard' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M7 15V9"/><path d="M12 15V5"/><path d="M17 15v-4"/></svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="{% url 'users' %}" class="nav-item {% if active_nav == 'users' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 11a3 3 0 1 0 0-6"/><path d="M21 20c0-2.5-1.6-4.3-4-5"/></svg>
+            <span>Người dùng</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-title">Tài khoản</div>
+        <nav class="nav-list">
+          <a href="{% url 'profile' %}" class="nav-item {% if active_nav == 'profile' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+            <span>Hồ sơ</span>
+          </a>
+          <a href="{% url 'login' %}" class="nav-item {% if active_nav == 'login' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+            <span>Đăng nhập</span>
+          </a>
+          <a href="{% url 'register' %}" class="nav-item {% if active_nav == 'register' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M19 8v6"/><path d="M16 11h6"/></svg>
+            <span>Đăng ký</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="session-box" id="nav-session-box">
+          <span class="session-dot" id="nav-session-dot"></span>
+          <span id="nav-session-label">Chưa đăng nhập</span>
+        </div>
         <button type="button" class="btn btn-sm btn-ghost hidden" id="nav-logout-btn">Đăng xuất</button>
       </div>
-    </div>
-  </header>
+    </aside>
 
-  <main class="container page-main">
-    {% block content %}{% endblock %}
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>HTTP Data Processing Lab — Ứng dụng xử lý dữ liệu trong giao thức HTTP</span>
-      <span class="muted">Django + DRF + SimpleJWT + HTML/CSS/JS thuần</span>
+    <div class="workspace">
+      <main class="workspace-inner">
+        {% block content %}{% endblock %}
+      </main>
     </div>
-  </footer>
+  </div>
 
   <script src="{% static 'js/app.js' %}"></script>
   {% block scripts %}{% endblock %}
