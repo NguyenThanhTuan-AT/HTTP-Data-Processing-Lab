@@ -2,28 +2,31 @@
 
 Đề tài: **Ứng dụng xử lý dữ liệu trong giao thức HTTP**.
 
-Dự án được nhóm 4 sinh viên xây dựng mới trong năm 2026, nhằm tìm hiểu xử lý JSON, HTTP Request–Response, xác thực và quan sát luồng dữ liệu. Quản lý tài khoản là nghiệp vụ minh họa. Báo cáo năm 2025 chỉ dùng làm tài liệu tham khảo.
+Dự án được nhóm 4 sinh viên xây dựng trong năm 2026 nhằm tìm hiểu xử lý JSON, HTTP Request–Response, xác thực JWT, giám sát metadata HTTP và thực nghiệm bảo mật Stored-XSS. Quản lý tài khoản là nghiệp vụ minh họa.
 
-## Trạng thái và mục tiêu
+## Tính năng đã triển khai (`v0.2.0`)
 
-Đây là bộ khung khởi tạo, chưa phải MVP hoàn chỉnh. Quy ước phiên bản khởi tạo là `v0.1.0`; thông tin này không xác nhận đã tạo release hoặc tag.
+- **Xác thực & Quản lý tài khoản (REST API + JWT)**: Đăng ký (`POST /api/user/`), đăng nhập (`POST /api/login/`), làm mới token (`POST /api/token/refresh/`), xem/cập nhật hồ sơ (`GET/PUT/PATCH /api/update-profile/`), danh sách phân trang & xóa tài khoản thường cho Admin (`GET /api/user/`, `DELETE /api/user/{id}/`).
+- **Giao diện Lab trực quan (HTML/CSS/JS thuần)**:
+  - Bảng danh mục API (`/`) bấm nhảy trực tiếp vào kiểm thử.
+  - **HTTP Inspector** (`/inspector/`): thanh Request hợp nhất kiểu Postman với allowlist API nội bộ, dropdown Method phân màu, thử JSON lỗi cú pháp (`400`), thử thiếu/sai token (`401`), hiển thị Status/Time/Size và tự động che `Authorization` ở Raw Request.
+  - **Dashboard Monitoring** (`/dashboard/`): thống kê số lượng request, latency trung bình, biểu đồ phân bố theo Method/Status Code và bảng nhật ký metadata HTTP có phân trang.
+  - **Security Lab** (`/security-lab/`): thực nghiệm Stored-XSS cục bộ trên dữ liệu giả tách biệt (`LabEntry`), mặc định chạy chế độ **Đã vá** (Django auto-escaping + `CSP: script-src 'none'`) kèm tab so sánh **Trước khi vá** (`local-only` loopback).
+  - **Hồ sơ**, **Quản lý người dùng**, **Đăng nhập / Đăng ký** và trang **Cài đặt** (`/settings/`) chuyển đổi giao diện **Sáng / Tối / Hệ thống**.
+- **Giám sát & Retention**: `HttpLogMiddleware` chỉ lưu metadata (không lưu body, query, header hay token), chịu lỗi DB, tự động cắt gọn định kỳ và hỗ trợ dọn thủ công qua `POST /api/monitoring/prune/` hoặc `manage.py prune_http_logs`.
+- **Kiểm thử & Postman**: 27 ca kiểm thử tự động (`accounts`, `authentication`, `monitoring`, `security_lab`, `webui`, `tests`), script `scripts/verify_clean_start.py` và bộ Postman Collection tại `postman/`.
 
-Đã có trong mã nguồn: API đăng ký, đăng nhập và refresh JWT; xem/cập nhật hồ sơ; quản trị danh sách và xóa tài khoản thường; nhật ký metadata HTTP và API thống kê dành cho admin; trang khởi tạo; migrations và kiểm thử tích hợp.
-
-Chưa triển khai: giao diện nghiệp vụ hoàn chỉnh, HTTP Inspector, Dashboard trực quan, thực nghiệm XSS và chính sách xóa nhật ký định kỳ. `/lab/` hiện trả 501 cho admin. Chưa xác minh triển khai production hoặc khả năng chịu tải.
+> *Phạm vi:* Hệ thống phục vụ học tập và thực nghiệm cục bộ (SQLite, `127.0.0.1`), không nhằm triển khai công khai production.
 
 ## Công nghệ
 
-Python 3.12, Django, Django REST Framework, SimpleJWT, SQLite và HTML/CSS/JavaScript; kiến trúc Modular Monolith. Phiên bản thư viện được ghim trong `requirements.txt`.
+Python 3.12+, Django 5.2, Django REST Framework, SimpleJWT, SQLite và HTML/CSS/JavaScript thuần theo kiến trúc Modular Monolith. Phiên bản thư viện được ghim trong `requirements.txt`.
 
-## Cài đặt trên Windows
-
-Cần Python 3.12, Git và quyền truy cập repository private.
+## Cài đặt và chạy trên Windows
 
 ```powershell
 git clone https://github.com/NguyenThanhTuan-AT/HTTP-Data-Processing-Lab.git
 cd HTTP-Data-Processing-Lab
-git switch develop
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe manage.py migrate
@@ -33,8 +36,15 @@ python -m venv .venv
 .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
 ```
 
-Nếu dùng bản thư mục hiện tại, bỏ bước clone/switch. Mở http://127.0.0.1:8000/ để xem trang khởi tạo; `/admin/` dùng tài khoản quản trị vừa tạo. Không có mật khẩu/tài khoản mẫu dùng chung. `.env.example` là hướng dẫn, không tự đọc vào môi trường. Khóa cục bộ tự tạo trong `.local-secret`, không commit. Không cần kích hoạt môi trường bằng Activate.ps1.
+### Khởi chạy nhanh 1 lệnh (tùy chọn với `.env` cục bộ)
 
+Sao chép `.env.example` thành `.env` (tệp `.env` đã nằm trong `.gitignore`), điền `LOCAL_ADMIN_USERNAME`, `LOCAL_ADMIN_EMAIL`, `LOCAL_ADMIN_PASSWORD`, sau đó chạy:
+
+```powershell
+.\scripts\run_local.ps1
+```
+
+Mở `http://127.0.0.1:8000/` trên trình duyệt; `/admin/` dùng tài khoản quản trị vừa tạo. Khóa cục bộ tự tạo trong `.local-secret` và không commit lên Git.
 
 ## Tài liệu
 
@@ -43,7 +53,7 @@ Nếu dùng bản thư mục hiện tại, bỏ bước clone/switch. Mở http:
 - [API và hướng dẫn thử cục bộ](docs/API_CONTRACT.md)
 - [Cơ sở dữ liệu](docs/DATABASE_SCHEMA.md)
 - [Kế hoạch kiểm thử](docs/TEST_PLAN.md)
-- [Trạng thái khởi tạo](docs/INITIALIZATION_STATUS.md)
+- [Trạng thái dự án](docs/INITIALIZATION_STATUS.md)
 - [Lịch sử thay đổi](docs/CHANGELOG.md)
 
-Quy trình phát triển và kế hoạch nhóm được tách tại [tài liệu nội bộ](docs/internal/README.md).
+Quy trình phát triển và kế hoạch nhóm được lưu tại [tài liệu nội bộ](docs/internal/README.md).
