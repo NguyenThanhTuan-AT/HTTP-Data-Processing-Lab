@@ -5,16 +5,16 @@
 <header class="page-header">
   <div>
     <h1>Security Lab</h1>
-    <p>Thực nghiệm Stored-XSS trên dữ liệu giả tách biệt — đối chiếu chế độ Đã vá (mặc định) và Trước vá (cục bộ).</p>
+    <p>Thực nghiệm Stored-XSS cục bộ trên dữ liệu giả tách biệt — so sánh chế độ Đã vá và Trước vá.</p>
   </div>
   <button id="lab-reset-btn" type="button" class="btn btn-secondary btn-sm">Khôi phục dữ liệu mẫu</button>
 </header>
 
 <div id="lab-alert" class="hidden"></div>
 
-<div class="grid-2">
-  <section class="card">
-    <h2 class="card-title">Dữ liệu giả lập (<span class="mono">POST /lab/entries/</span>)</h2>
+<div class="split-workbench">
+  <section class="workbench-pane">
+    <h2 class="card-title">Nhập dữ liệu giả (<span class="mono">POST /lab/entries/</span>)</h2>
     <form id="lab-entry-form" class="form-stack">
       <div class="form-group">
         <label for="lab-alias">Tên giả lập</label>
@@ -22,7 +22,7 @@
       </div>
       <div class="form-group">
         <label for="lab-content">Nội dung / Payload</label>
-        <textarea id="lab-content" class="form-control mono" rows="4" required placeholder="Nhập văn bản thường hoặc chọn payload mẫu..."></textarea>
+        <textarea id="lab-content" class="form-control mono" rows="4" required placeholder="Nhập văn bản hoặc chọn payload mẫu..."></textarea>
         <div class="form-row">
           <button id="lab-preset-img-btn" type="button" class="btn btn-secondary btn-sm">Mẫu &lt;img onerror&gt;</button>
           <button id="lab-preset-script-btn" type="button" class="btn btn-secondary btn-sm">Mẫu &lt;script&gt;</button>
@@ -40,7 +40,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section class="workbench-pane">
     <h2 class="card-title">Kết quả render HTML</h2>
     <div class="tabs" role="tablist">
       <button id="lab-mode-safe-btn" type="button" class="tab-btn active">Sau khi vá (Escaped + CSP)</button>
@@ -53,7 +53,7 @@
       id="lab-preview-frame"
       title="Security Lab Sandbox Preview"
       src="/lab/render/?mode=safe"
-      style="width: 100%; min-height: 340px; border: 1px solid var(--border); border-radius: 6px; background: #ffffff;"
+      style="width: 100%; min-height: 360px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg);"
     ></iframe>
   </section>
 </div>

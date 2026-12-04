@@ -22,6 +22,9 @@ class WebUiTests(TestCase):
                 self.assertContains(response, heading)
                 self.assertContains(response, '/static/css/app.css')
                 self.assertContains(response, '/static/js/app.js')
+                self.assertContains(response, 'data-theme-choice="light"')
+                self.assertContains(response, 'data-theme-choice="dark"')
+                self.assertContains(response, 'data-theme-choice="system"')
 
     def test_static_js_avoids_inner_html_sink(self):
         js_dir = Path(settings.BASE_DIR) / 'static' / 'js'

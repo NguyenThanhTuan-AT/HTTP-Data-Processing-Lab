@@ -38,7 +38,7 @@
 
       items.forEach(function (entry) {
         const box = HttpLab.createEl('div', {
-          attrs: { style: 'padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-alt);' },
+          attrs: { style: 'padding: 8px 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-subtle);' },
         });
         const header = HttpLab.createEl('div', { className: 'form-row', attrs: { style: 'margin-bottom: 4px;' } });
         header.appendChild(HttpLab.createEl('strong', { text: entry.author_alias }));

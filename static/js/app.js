@@ -5,7 +5,31 @@
     access: 'http_lab_access_token',
     refresh: 'http_lab_refresh_token',
     user: 'http_lab_user_cache',
+    theme: 'http_lab_theme',
   };
+
+  function getThemePreference() {
+    const saved = global.localStorage.getItem(STORAGE_KEYS.theme);
+    return (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'system';
+  }
+
+  function resolveTheme(mode) {
+    if (mode === 'light' || mode === 'dark') return mode;
+    const prefersDark = global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches;
+    return prefersDark ? 'dark' : 'light';
+  }
+
+  function applyTheme(mode) {
+    const safeMode = (mode === 'light' || mode === 'dark' || mode === 'system') ? mode : 'system';
+    global.localStorage.setItem(STORAGE_KEYS.theme, safeMode);
+    const resolved = resolveTheme(safeMode);
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.querySelectorAll('.theme-btn').forEach(function (btn) {
+      const active = btn.getAttribute('data-theme-choice') === safeMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
 
   function getTokens() {
     return {
@@ -278,6 +302,24 @@
   }
 
   function initShell() {
+    applyTheme(getThemePreference());
+    document.querySelectorAll('.theme-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applyTheme(btn.getAttribute('data-theme-choice'));
+      });
+    });
+    if (global.matchMedia) {
+      const media = global.matchMedia('(prefers-color-scheme: dark)');
+      const onSystemChange = function () {
+        if (getThemePreference() === 'system') {
+          applyTheme('system');
+        }
+      };
+      if (typeof media.addEventListener === 'function') {
+        media.addEventListener('change', onSystemChange);
+      }
+    }
+
     renderSessionPill();
     const logoutBtn = document.getElementById('nav-logout-btn');
     if (logoutBtn) {
@@ -293,6 +335,8 @@
   document.addEventListener('DOMContentLoaded', initShell);
 
   global.HttpLab = {
+    getThemePreference: getThemePreference,
+    applyTheme: applyTheme,
     getTokens: getTokens,
     setTokens: setTokens,
     getCachedUser: getCachedUser,
