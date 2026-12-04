@@ -2,20 +2,20 @@
 {% load static %}
 {% block title %}Đăng ký — HTTP Data Processing Lab{% endblock %}
 {% block content %}
-<section class="page-header">
+<header class="page-header">
   <div>
     <h1>Đăng ký tài khoản mới</h1>
-    <p>Gửi yêu cầu <span class="mono">POST /api/user/</span> với payload JSON UTF-8 và kiểm tra phản hồi chuẩn hóa.</p>
+    <p>Gửi JSON tới <span class="mono">POST /api/user/</span> để kiểm thử validation và mã phản hồi <span class="mono">201 / 400</span>.</p>
   </div>
-</section>
+</header>
 
 <div class="grid-2">
   <section class="card">
-    <h2 class="card-title">Thông tin đăng ký</h2>
+    <h2 class="card-title">Biểu mẫu đăng ký</h2>
     <div id="register-alert" class="hidden"></div>
     <form id="register-form" class="form-stack">
       <div class="form-group">
-        <label for="reg-username">Tên đăng nhập (username) *</label>
+        <label for="reg-username">Tên đăng nhập *</label>
         <input id="reg-username" name="username" class="form-control" type="text" required autocomplete="username" placeholder="vd: student01">
       </div>
       <div class="form-group">
@@ -23,32 +23,27 @@
         <input id="reg-email" name="email" class="form-control" type="email" required autocomplete="email" placeholder="vd: student01@example.com">
       </div>
       <div class="form-group">
-        <label for="reg-fullname">Họ và tên (fullname)</label>
-        <input id="reg-fullname" name="fullname" class="form-control" type="text" maxlength="100" placeholder="Tùy chọn, tối đa 100 ký tự">
+        <label for="reg-fullname">Họ và tên</label>
+        <input id="reg-fullname" name="fullname" class="form-control" type="text" maxlength="100" placeholder="Tùy chọn">
       </div>
       <div class="form-group">
         <label for="reg-password">Mật khẩu *</label>
-        <input id="reg-password" name="password" class="form-control" type="password" required minlength="8" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự, không quá phổ biến">
+        <input id="reg-password" name="password" class="form-control" type="password" required minlength="8" autocomplete="new-password" placeholder="Tối thiểu 8 ký tự">
       </div>
       <div class="form-row">
-        <button id="register-submit" type="submit" class="btn btn-primary">Gửi đăng ký (POST)</button>
-        <a class="btn btn-secondary" href="{% url 'login' %}">Đã có tài khoản? Đăng nhập</a>
+        <button id="register-submit" type="submit" class="btn btn-primary">Đăng ký</button>
+        <a class="btn btn-secondary" href="{% url 'login' %}">Đăng nhập</a>
       </div>
     </form>
   </section>
 
   <section class="card">
-    <h2 class="card-title">Quan sát HTTP Response</h2>
-    <div class="form-row small" style="margin-bottom: 10px;">
-      <span>Trạng thái:</span>
-      <span id="reg-status-badge" class="badge badge-neutral">Chưa gửi</span>
-      <span id="reg-duration" class="muted"></span>
+    <h2 class="card-title">HTTP Response</h2>
+    <div class="meta-strip">
+      <span>Status: <span id="reg-status-badge" class="badge badge-neutral">Chưa gửi</span></span>
+      <span id="reg-duration" class="muted mono"></span>
     </div>
-    <pre id="reg-response-body" class="code-box">Chưa có dữ liệu phản hồi. Điền biểu mẫu bên trái và nhấn "Gửi đăng ký".</pre>
-    <p class="small muted" style="margin-top: 10px;">
-      Lưu ý bảo mật: Khi đăng ký thành công (<span class="mono">201 Created</span>), máy chủ chỉ trả về
-      <span class="mono">id, username, email, fullname</span> và tuyệt đối không trả lại mật khẩu.
-    </p>
+    <pre id="reg-response-body" class="code-box">Điền biểu mẫu bên trái và nhấn "Đăng ký".</pre>
   </section>
 </div>
 {% endblock %}

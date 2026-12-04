@@ -1,45 +1,45 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Dashboard Monitoring — HTTP Data Processing Lab{% endblock %}
+{% block title %}Dashboard — HTTP Data Processing Lab{% endblock %}
 {% block content %}
-<section class="page-header">
+<header class="page-header">
   <div>
-    <h1>Dashboard Giám sát HTTP (Admin)</h1>
-    <p>Số liệu thực tế từ <span class="mono">/api/monitoring/stats/</span> và <span class="mono">/api/monitoring/logs/</span> (chỉ metadata, không lưu body hay token).</p>
+    <h1>Dashboard Giám sát HTTP</h1>
+    <p>Thống kê và nhật ký metadata thực tế từ <span class="mono">/api/monitoring/stats/</span> và <span class="mono">/api/monitoring/logs/</span>.</p>
   </div>
-  <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới dữ liệu</button>
-</section>
+  <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới</button>
+</header>
 
 <div id="dash-alert" class="hidden"></div>
 
 <section class="grid-4" style="margin-bottom: 18px;">
   <div class="kpi-card">
-    <div class="kpi-label">Tổng số Request đã ghi</div>
+    <div class="kpi-label">Tổng Request</div>
     <div id="kpi-total-count" class="kpi-value">—</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-label">Thời gian phản hồi TB</div>
+    <div class="kpi-label">Latency trung bình</div>
     <div id="kpi-avg-duration" class="kpi-value">—</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-label">Số HTTP Method ghi nhận</div>
+    <div class="kpi-label">Nhóm Method</div>
     <div id="kpi-method-types" class="kpi-value">—</div>
   </div>
   <div class="kpi-card">
-    <div class="kpi-label">Số mã Status Code</div>
+    <div class="kpi-label">Nhóm Status Code</div>
     <div id="kpi-status-types" class="kpi-value">—</div>
   </div>
 </section>
 
 <section class="grid-2">
   <article class="card">
-    <h2 class="card-title">Phân bố theo HTTP Method</h2>
+    <h2 class="card-title">Theo HTTP Method</h2>
     <div id="chart-by-method" class="bar-list">
       <p class="muted small">Chưa có dữ liệu.</p>
     </div>
   </article>
   <article class="card">
-    <h2 class="card-title">Phân bố theo HTTP Status Code</h2>
+    <h2 class="card-title">Theo Status Code</h2>
     <div id="chart-by-status" class="bar-list">
       <p class="muted small">Chưa có dữ liệu.</p>
     </div>
@@ -47,7 +47,7 @@
 </section>
 
 <section class="card">
-  <h2 class="card-title">Nhật ký Metadata HTTP gần đây</h2>
+  <h2 class="card-title">Nhật ký Metadata HTTP</h2>
   <div class="table-wrap">
     <table class="data-table">
       <thead>
@@ -55,7 +55,7 @@
           <th>ID</th>
           <th>Thời điểm</th>
           <th>Method</th>
-          <th>Route Pattern</th>
+          <th>Route</th>
           <th>Status</th>
           <th>Duration (ms)</th>
         </tr>

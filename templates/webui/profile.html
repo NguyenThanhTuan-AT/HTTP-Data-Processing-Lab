@@ -2,57 +2,61 @@
 {% load static %}
 {% block title %}Hồ sơ cá nhân — HTTP Data Processing Lab{% endblock %}
 {% block content %}
-<section class="page-header">
+<header class="page-header">
   <div>
     <h1>Hồ sơ cá nhân</h1>
-    <p>Xem và cập nhật dữ liệu người dùng qua <span class="mono">GET / PUT / PATCH /api/update-profile/</span>.</p>
+    <p>Kiểm thử <span class="mono">GET / PUT / PATCH /api/update-profile/</span> với Bearer JWT.</p>
   </div>
-  <button id="reload-profile-btn" type="button" class="btn btn-secondary btn-sm">Tải lại hồ sơ (GET)</button>
-</section>
+  <button id="reload-profile-btn" type="button" class="btn btn-secondary btn-sm">Tải lại</button>
+</header>
 
 <div id="profile-alert" class="hidden"></div>
 
 <div id="profile-unauth-box" class="card hidden">
-  <h2 class="card-title">Yêu cầu xác thực (HTTP 401)</h2>
-  <p class="muted">Bạn cần đăng nhập để lấy JWT Bearer Token trước khi truy cập hồ sơ cá nhân.</p>
-  <a class="btn btn-primary" href="{% url 'login' %}">Đi tới trang Đăng nhập</a>
+  <h2 class="card-title">Chưa đăng nhập (HTTP 401)</h2>
+  <p class="muted small">Đăng nhập để lấy JWT Bearer Token trước khi truy cập hồ sơ.</p>
+  <a class="btn btn-primary btn-sm" href="{% url 'login' %}">Đi tới Đăng nhập</a>
 </div>
 
 <div id="profile-content" class="grid-2 hidden">
   <section class="card">
-    <h2 class="card-title">Thông tin tài khoản hiện tại</h2>
+    <h2 class="card-title">Thông tin hiện tại</h2>
     <div class="profile-banner">
       <div id="profile-avatar-holder"></div>
       <div>
-        <div id="profile-display-name" style="font-weight:700;font-size:1.05rem;">—</div>
+        <div id="profile-display-name" style="font-weight: 600;">—</div>
         <div id="profile-display-role" class="small muted">—</div>
       </div>
     </div>
 
     <div class="form-stack">
-      <div class="form-group">
-        <label>ID (Read-only)</label>
-        <input id="prof-id" class="form-control" readonly>
+      <div class="grid-2" style="gap: 10px;">
+        <div class="form-group">
+          <label>ID</label>
+          <input id="prof-id" class="form-control mono" readonly>
+        </div>
+        <div class="form-group">
+          <label>Username</label>
+          <input id="prof-username" class="form-control mono" readonly>
+        </div>
       </div>
-      <div class="form-group">
-        <label>Username (Read-only)</label>
-        <input id="prof-username" class="form-control" readonly>
+      <div class="meta-strip">
+        <span>Trạng thái: <strong id="prof-active">—</strong></span>
+        <span>is_staff: <strong id="prof-staff" class="mono">—</strong></span>
       </div>
-      <div class="form-row small">
-        <span>Trạng thái tài khoản: <strong id="prof-active">—</strong></span>
-        <span>Quyền quản trị (is_staff): <strong id="prof-staff">—</strong></span>
-      </div>
+      <div class="small muted">JSON phản hồi gần nhất:</div>
+      <pre id="profile-json-box" class="code-box">{}</pre>
     </div>
   </section>
 
   <section class="card">
-    <h2 class="card-title">Cập nhật hồ sơ (PUT / PATCH)</h2>
+    <h2 class="card-title">Cập nhật dữ liệu</h2>
     <form id="profile-form" class="form-stack">
       <div class="form-group">
         <label for="prof-method">Phương thức HTTP</label>
         <select id="prof-method" class="form-control">
-          <option value="PATCH">PATCH — Cập nhật một phần trường thay đổi</option>
-          <option value="PUT">PUT — Cập nhật toàn phần (bắt buộc gửi email)</option>
+          <option value="PATCH">PATCH — Chỉ gửi trường thay đổi</option>
+          <option value="PUT">PUT — Gửi đầy đủ (email bắt buộc)</option>
         </select>
       </div>
       <div class="form-group">
@@ -60,26 +64,21 @@
         <input id="prof-email" class="form-control" type="email" maxlength="254">
       </div>
       <div class="form-group">
-        <label for="prof-fullname">Họ và tên (fullname)</label>
+        <label for="prof-fullname">Họ và tên</label>
         <input id="prof-fullname" class="form-control" type="text" maxlength="100">
       </div>
       <div class="form-group">
-        <label for="prof-avatar">Avatar URL (http/https)</label>
+        <label for="prof-avatar">Avatar URL</label>
         <input id="prof-avatar" class="form-control" type="url" maxlength="200" placeholder="https://example.com/avatar.png">
       </div>
       <div class="form-group">
-        <label for="prof-cover">Cover Image URL (http/https)</label>
+        <label for="prof-cover">Cover Image URL</label>
         <input id="prof-cover" class="form-control" type="url" maxlength="200" placeholder="https://example.com/cover.png">
       </div>
       <div class="form-row">
         <button id="profile-save-btn" type="submit" class="btn btn-primary">Lưu thay đổi</button>
       </div>
     </form>
-
-    <div style="margin-top: 16px;">
-      <div class="small muted" style="margin-bottom: 6px;">Phản hồi JSON từ máy chủ:</div>
-      <pre id="profile-json-box" class="code-box">{}</pre>
-    </div>
   </section>
 </div>
 {% endblock %}
