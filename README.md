@@ -1,12 +1,24 @@
 # HTTP Data Processing Lab
 
-Tên đề tài: **Ứng dụng xử lý dữ liệu trong giao thức HTTP**.
+Đề tài: **Ứng dụng xử lý dữ liệu trong giao thức HTTP**.
 
-Bộ khởi tạo mới ngày 04/12/2026, dựa trên hội thoại và 12 mục checklist ảnh. **Chưa tìm thấy V1**, chưa xác nhận tương thích với V1, chưa phải sản phẩm MVP hoàn chỉnh. Xem `docs/INITIALIZATION_STATUS.md` để biết kết quả thực tế.
+Dự án được nhóm 4 sinh viên xây dựng mới trong năm 2026, nhằm tìm hiểu xử lý JSON, HTTP Request–Response, xác thực và quan sát luồng dữ liệu. Quản lý tài khoản là nghiệp vụ minh họa. Báo cáo năm 2025 chỉ dùng làm tài liệu tham khảo.
 
-## Chạy trên Windows (Python 3.12, Git)
+## Trạng thái và mục tiêu
 
-Repo private: https://github.com/NguyenThanhTuan-AT/HTTP-Data-Processing-Lab . Thành viên phải chấp nhận lời mời trước khi clone. Đã có main, develop và 4 nhánh feature trên remote; chưa xác nhận cả 4 người có quyền/chạy thành công.
+Đây là bộ khung khởi tạo, chưa phải MVP hoàn chỉnh. Quy ước phiên bản khởi tạo là `v0.1.0`; thông tin này không xác nhận đã tạo release hoặc tag.
+
+Đã có trong mã nguồn: API đăng ký, đăng nhập và refresh JWT; xem/cập nhật hồ sơ; quản trị danh sách và xóa tài khoản thường; nhật ký metadata HTTP và API thống kê dành cho admin; trang khởi tạo; migrations và kiểm thử tích hợp.
+
+Chưa triển khai: giao diện nghiệp vụ hoàn chỉnh, HTTP Inspector, Dashboard trực quan, thực nghiệm XSS và chính sách xóa nhật ký định kỳ. `/lab/` hiện trả 501 cho admin. Chưa xác minh triển khai production hoặc khả năng chịu tải.
+
+## Công nghệ
+
+Python 3.12, Django, Django REST Framework, SimpleJWT, SQLite và HTML/CSS/JavaScript; kiến trúc Modular Monolith. Phiên bản thư viện được ghim trong `requirements.txt`.
+
+## Cài đặt trên Windows
+
+Cần Python 3.12, Git và quyền truy cập repository private.
 
 ```powershell
 git clone https://github.com/NguyenThanhTuan-AT/HTTP-Data-Processing-Lab.git
@@ -23,23 +35,15 @@ python -m venv .venv
 
 Nếu dùng bản thư mục hiện tại, bỏ bước clone/switch. Mở http://127.0.0.1:8000/ để xem trang khởi tạo; `/admin/` dùng tài khoản quản trị vừa tạo. Không có mật khẩu/tài khoản mẫu dùng chung. `.env.example` là hướng dẫn, không tự đọc vào môi trường. Khóa cục bộ tự tạo trong `.local-secret`, không commit. Không cần kích hoạt môi trường bằng Activate.ps1.
 
-## Thử API
 
-```powershell
-$body = @{username='student01'; email='student01@example.com'; fullname='Sinh viên'; password='Lab-Example-9274!'} | ConvertTo-Json
-Invoke-RestMethod http://127.0.0.1:8000/api/user/ -Method Post -ContentType application/json -Body $body
-$login = @{username='student01'; password='Lab-Example-9274!'} | ConvertTo-Json
-$tokens = Invoke-RestMethod http://127.0.0.1:8000/api/login/ -Method Post -ContentType application/json -Body $login
-$headers = @{Authorization="Bearer $($tokens.access)"}
-Invoke-RestMethod http://127.0.0.1:8000/api/update-profile/ -Headers $headers
-```
+## Tài liệu
 
-Đây là dữ liệu minh họa cho máy cục bộ, không phải kết quả thực nghiệm. Lần đăng ký thứ hai cùng dữ liệu phải trả 400.
+- [Phạm vi dự án](docs/PROJECT_CONTEXT.md)
+- [Kiến trúc](docs/ARCHITECTURE.md)
+- [API và hướng dẫn thử cục bộ](docs/API_CONTRACT.md)
+- [Cơ sở dữ liệu](docs/DATABASE_SCHEMA.md)
+- [Kế hoạch kiểm thử](docs/TEST_PLAN.md)
+- [Trạng thái khởi tạo](docs/INITIALIZATION_STATUS.md)
+- [Lịch sử thay đổi](docs/CHANGELOG.md)
 
-## Phạm vi hiện tại
-
-Có: API tài khoản, JWT, nhật ký metadata và thống kê cho admin, trang khởi tạo, migrations và kiểm thử tích hợp.
-
-Chưa có: giao diện nghiệp vụ hoàn chỉnh, HTTP Inspector, Dashboard trực quan, thực nghiệm XSS. `/lab/` trả 501 cho admin để thể hiện rõ chưa triển khai. Chỉ chạy local; chưa kiểm chứng triển khai production.
-
-Đọc theo thứ tự: `PROJECT_CONTEXT`, `ARCHITECTURE`, `API_CONTRACT`, `DATABASE_SCHEMA`, `OWNERSHIP`, `AI_RULES`, `TASKS` trong `docs/`. Xác nhận từng người theo `docs/MEMBER_CONFIRMATION.md`.
+Quy trình phát triển và kế hoạch nhóm được tách tại [tài liệu nội bộ](docs/internal/README.md).

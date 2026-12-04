@@ -15,6 +15,6 @@ Modular Monolith: browser/Postman → Django URL → DRF JWT/permission → seri
 
 Frontend gọi cùng origin. API dùng Bearer JWT; Django admin dùng session + CSRF. Không tắt CSRF cho admin. SQLite cục bộ mỗi người riêng, chia sẻ migrations thay vì file database.
 
-Các trang login/register/profile/users/inspector/dashboard/security_lab là việc TV2 cần xây dựng; chưa tạo trang giả tuyên bố đã chạy. Security Lab chưa có payload hoặc chức năng cố ý có lỗ hổng.
+Các trang login/register/profile/users/inspector/dashboard/security_lab chưa được xây dựng; chưa có giao diện nghiệp vụ. Security Lab chưa có payload hoặc chức năng cố ý có lỗ hổng.
 
-Thay đổi hợp đồng phải cập nhật docs và được người phụ trách liên quan review trước khi merge. Nếu V1 được cung cấp sau, so sánh model/endpoints/migrations trước khi thay thế; không tự áp migrations mới lên database V1.
+Thay đổi hợp đồng phải cập nhật docs và được người phụ trách liên quan review trước khi merge.

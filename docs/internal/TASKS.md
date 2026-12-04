@@ -1,11 +1,11 @@
 # Task và deadline
 
-Thời gian Asia/Saigon, năm 2026. Các task khởi tạo do trợ lý làm được ghi riêng trong INITIALIZATION_STATUS; bảng này là phân công để thành viên thực hiện/xác nhận, chưa phải cam kết đã nhận việc. Mỗi task khoảng 1–2 phiên 2 giờ, chia nhỏ tiếp nếu vượt quá.
+Thời gian Asia/Saigon, năm 2026. Đây là kế hoạch dự kiến, cần thành viên xác nhận nhận việc; trạng thái không thay cho kiểm tra thực tế. Mỗi task khoảng 1–2 phiên 2 giờ, chia nhỏ tiếp nếu vượt quá.
 
 | ID | TV | Hạn | Kết quả nghiệm thu | Trạng thái |
 |---|---|---|---|---|
-| INIT01 | TV1 | 04/12 | cung cấp/đối chiếu V1; chốt scope, API/schema | Chờ V1 và xác nhận |
-| INIT02 | TV1 | 04/12 | repo private, main/develop/4 feature, 4 admin | Chờ đăng nhập/danh tính |
+| INIT01 | TV1 | 04/12 | rà soát bộ khung mới; chốt scope, API/schema | Chờ xác nhận |
+| INIT02 | TV1 | 04/12 | xác minh truy cập repo private và 6 nhánh | Có repo và nhánh; chờ xác nhận từng người |
 | INIT03 | Cả 4 | 04/12 | clone, migrate, check, test, chạy local, tự mô tả task | Chưa xác nhận |
 | BE01 | TV1 | 06/12 | review baseline user model, API/schema, migration từ rỗng | Chờ review |
 | BE02 | TV1 | 08/12 | CRUD/JSON/status và ma trận quyền đủ test | Chờ review/bổ sung |

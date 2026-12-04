@@ -14,8 +14,6 @@ git commit -m "feat: implement HTTP inspector"
 git push -u origin feature/frontend
 ```
 
-Thay tên nhánh theo TV. PR feature → develop, ít nhất một người khác review và test đạt. develop → main khi demo toàn hệ thống đạt. Không force push nhánh chung. Admin ngang nhau vẫn tuân thủ review; chưa bật branch protection, không tuyên bố đang được cưỡng chế.
+Thay tên nhánh theo TV. PR feature → develop, ít nhất một người khác review và test đạt. develop → main khi demo toàn hệ thống đạt. Không force push nhánh chung. Mọi thành viên tuân thủ review. Quy trình này là thỏa thuận nhóm; không xác nhận quyền quản trị hoặc cơ chế bảo vệ nhánh đã được cấu hình.
 
 Commit prefixes: feat, fix, test, docs, refactor, chore. PR ghi task, thay đổi, cách kiểm thử/kết quả thật, ảnh UI nếu có, ảnh hưởng module khác. Bắt đầu mỗi phiên bằng fetch/merge; có conflict thì owner hai bên cùng giải quyết. Không commit .env, .local-secret, db.sqlite3, token, log, venv; luôn commit migrations và requirements đã pin.
-
-Tài khoản owner NguyenThanhTuan-AT. Repo xuất hiện trong phiên người dùng với trạng thái public/rỗng; trợ lý đã đổi private theo yêu cầu, readback private/main và push baseline + 6 refs. Quan sát lời mời canhhtungg đang chờ chấp nhận; không coi pending là có quyền. Chưa xác minh/cấp Admin cho đủ 4 người. Cần danh tính, email và mapping TV1–4. Với repo thuộc tài khoản cá nhân, chưa được giả định mọi collaborator có quyền quản trị bằng owner; cần kiểm tra effective permission thực tế. Nếu cần mô hình 4 admin, xem xét repo thuộc organization sau khi nhóm cung cấp đích hợp lệ.

@@ -1,6 +1,6 @@
-# API Contract — baseline mới, chờ đối chiếu V1
+# API Contract
 
-Phiên bản 0.1, JSON UTF-8, trailing slash bắt buộc; base local `http://127.0.0.1:8000`. ID là integer, thời gian ISO 8601 UTC, duration_ms là số không âm. Chưa tuyên bố tương thích V1.
+Bộ khung khởi tạo v0.1.0, JSON UTF-8, trailing slash bắt buộc; base local `http://127.0.0.1:8000`. ID là integer, thời gian ISO 8601 UTC, duration_ms là số không âm.
 
 Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: access 5 phút, refresh 1 ngày; chưa có logout/blacklist/rotation. User inactive không đăng nhập được. Admin là `is_staff=true`; không có API tự nâng quyền.
 
@@ -20,7 +20,7 @@ Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: acce
 
 User response: `{id, username, email, fullname, avatar, cover_image, is_staff, is_active}`. Không trả password. Profile không cho sửa username/is_staff/is_active/id; DRF bỏ qua read-only và trường lạ, không dùng chúng để đổi quyền. Email unique theo giá trị SQLite (không cam kết unique không phân biệt hoa/thường). Username theo validator mặc định Django; fullname ≤100, URL ≤200 ký tự. Password tối thiểu 8 ký tự, qua validator Django, chỉ lưu hash.
 
-Phân trang: `{count: 1, next: null, previous: null, results: [...]}`; 20 dòng/trang. HttpLog: `{id, created_at, method, route, status_code, duration_ms}`. route là pattern URL, không phải URL thô/query. Monitoring tự loại request `/api/monitoring/` khỏi log. Chưa có retention, TV4 phải xử lý trước demo dài.
+Phân trang: `{count: 1, next: null, previous: null, results: [...]}`; 20 dòng/trang. HttpLog: `{id, created_at, method, route, status_code, duration_ms}`. route là pattern URL, không phải URL thô/query. Monitoring tự loại request `/api/monitoring/` khỏi log. Chưa có retention, cần bổ sung trước demo dài.
 
 Stats ví dụ hình dạng, không phải số liệu đã đo: `{count: 2, average_duration_ms: 4.5, by_method: [{method: 'GET', count: 2}], by_status: [{status_code: 200, count: 2}]}`. Khi rỗng: count=0, average=0, hai mảng rỗng.
 
@@ -32,10 +32,25 @@ Stats ví dụ hình dạng, không phải số liệu đã đo: `{count: 2, ave
 - 404: id không tồn tại, trang không tồn tại; route ngoài API có thể trả HTML 404 mặc định Django.
 - 405: method không hỗ trợ (sau kiểm tra auth/permission).
 - 500: lỗi ngoài dự kiến, không phải thành công.
-- 429 chưa cấu hình trong baseline; TV3 phải đề xuất throttling trước khi công khai.
+- 429 chưa cấu hình trong baseline; cần đánh giá throttling trước khi triển khai công khai.
 
 ## Ma trận quyền và tích hợp
 
 Khách: đăng ký/login/refresh bằng refresh token hợp lệ. User: hồ sơ cá nhân; mục tiêu Inspector chỉ API nội bộ phù hợp quyền của chính user. Admin: list/delete user thường, logs/stats, lab. Backend luôn kiểm tra quyền. Inspector và Dashboard UI chưa triển khai, không coi API sẵn có là đã hoàn thành UI.
 
 Nếu thêm trường/endpoint, đổi kiểu/schema/status/quyền: cập nhật tài liệu này + test liên quan + review owner trước merge.
+
+## Thử API cục bộ bằng PowerShell
+
+Chạy sau khi cài đặt và khởi động theo README. Các tài khoản dưới đây chỉ là dữ liệu giả minh họa, không phải thông tin đăng nhập dùng chung.
+
+```powershell
+$body = @{username='student01'; email='student01@example.com'; fullname='Sinh viên'; password='Lab-Example-9274!'} | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:8000/api/user/ -Method Post -ContentType application/json -Body $body
+$login = @{username='student01'; password='Lab-Example-9274!'} | ConvertTo-Json
+$tokens = Invoke-RestMethod http://127.0.0.1:8000/api/login/ -Method Post -ContentType application/json -Body $login
+$headers = @{Authorization="Bearer $($tokens.access)"}
+Invoke-RestMethod http://127.0.0.1:8000/api/update-profile/ -Headers $headers
+```
+
+Đây là dữ liệu minh họa cho máy cục bộ, không phải kết quả thực nghiệm. Lần đăng ký thứ hai cùng dữ liệu phải trả 400.

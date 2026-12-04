@@ -1,6 +1,5 @@
 # Báo cáo và slide
 
-Drive: https://drive.google.com/drive/folders/1hWJvMe4OvfTHKjQq47RQGE3JeJ-q13dN . Tài khoản tạo: nguyentuan160619822@gmail.com. Chưa chia sẻ cho thành viên do thiếu email.
 
 | Phần | Chủ trì | Nội dung |
 |---|---|---|

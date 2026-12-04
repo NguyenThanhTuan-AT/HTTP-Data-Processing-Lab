@@ -1,5 +1,10 @@
 # Changelog
 
-## 0.1 — 04/12/2026
+## v0.1.0 — Khởi tạo dự án (04/12/2026)
 
-Tạo baseline mới từ yêu cầu hiện tại và checklist ảnh; không có V1 để tái sử dụng. Tách module, khởi tạo custom User trước migrations, JWT, API tài khoản và monitoring metadata. Tạo tài liệu chung và prompt cho 4 AI, phân công/deadline, quy trình xác nhận. Kết quả thực tế và phần bị chặn ghi tại INITIALIZATION_STATUS.md.
+Quy ước phiên bản cho bộ khung ban đầu; không xác nhận release/tag đã được tạo.
+
+- Khởi tạo các module Django, custom User, migrations, JWT, API tài khoản và monitoring metadata.
+- Chuẩn bị hợp đồng API, schema và kiểm thử tích hợp.
+- Chuẩn hóa README, tách ví dụ thử API vào API Contract và tài liệu quản lý vào `internal/`.
+- Phân biệt rõ chức năng hiện có và phần chưa triển khai; xem INITIALIZATION_STATUS.md.
