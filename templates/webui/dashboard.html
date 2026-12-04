@@ -5,27 +5,27 @@
 <header class="page-header">
   <div>
     <h1>Dashboard Giám sát HTTP</h1>
-    <p>Thống kê và nhật ký metadata thực tế từ <span class="mono">/api/monitoring/stats/</span> và <span class="mono">/api/monitoring/logs/</span>.</p>
+    <p>Số liệu và nhật ký metadata từ <span class="mono">/api/monitoring/stats/</span> và <span class="mono">/api/monitoring/logs/</span>.</p>
   </div>
   <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới</button>
 </header>
 
 <div id="dash-alert" class="hidden"></div>
 
-<section class="grid-4" style="margin-bottom: 18px;">
-  <div class="kpi-card">
+<section class="kpi-strip">
+  <div class="kpi-cell">
     <div class="kpi-label">Tổng Request</div>
     <div id="kpi-total-count" class="kpi-value">—</div>
   </div>
-  <div class="kpi-card">
+  <div class="kpi-cell">
     <div class="kpi-label">Latency trung bình</div>
     <div id="kpi-avg-duration" class="kpi-value">—</div>
   </div>
-  <div class="kpi-card">
+  <div class="kpi-cell">
     <div class="kpi-label">Nhóm Method</div>
     <div id="kpi-method-types" class="kpi-value">—</div>
   </div>
-  <div class="kpi-card">
+  <div class="kpi-cell">
     <div class="kpi-label">Nhóm Status Code</div>
     <div id="kpi-status-types" class="kpi-value">—</div>
   </div>

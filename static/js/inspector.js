@@ -338,6 +338,10 @@
       }
     });
 
+    const initialPreset = new URLSearchParams(window.location.search).get('endpoint');
+    if (initialPreset && ALLOWLIST.some(function (item) { return item.id === initialPreset; })) {
+      endpointSelect.value = initialPreset;
+    }
     applySpecDefaults();
   });
 })();
