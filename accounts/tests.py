@@ -4,6 +4,8 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 User = get_user_model()
 
@@ -45,3 +47,20 @@ class EnsureLocalAdminCommandTests(TestCase):
         admin_user.refresh_from_db()
         self.assertTrue(admin_user.check_password('Ci-Temp-Updated-9274!'))
         self.assertIn('Da dong bo', out3.getvalue())
+
+    def test_admin_users_query_string_search_and_role_filter(self):
+        admin = User.objects.create_superuser('q_admin', 'q_admin@example.com', 'Lab-Admin-9274!')
+        User.objects.create_user('alice_sv', 'alice@example.com', 'Lab-User-9274!', fullname='Nguyen Alice')
+        User.objects.create_user('bob_sv', 'bob@example.com', 'Lab-User-9274!', fullname='Tran Bob')
+
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(admin)}')
+        search_res = client.get('/api/user/?search=alice')
+        self.assertEqual(search_res.status_code, 200)
+        self.assertEqual(search_res.data['count'], 1)
+        self.assertEqual(search_res.data['results'][0]['username'], 'alice_sv')
+
+        staff_res = client.get('/api/user/?is_staff=true')
+        self.assertEqual(staff_res.status_code, 200)
+        self.assertEqual(staff_res.data['count'], 1)
+        self.assertEqual(staff_res.data['results'][0]['username'], 'q_admin')

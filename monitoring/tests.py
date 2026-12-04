@@ -60,3 +60,31 @@ class MonitoringRetentionAndResilienceTests(TestCase):
         call_command('prune_http_logs', '--max-rows', '0', '--days', '30', stdout=out)
         self.assertIn('Deleted 1 old HttpLog record(s).', out.getvalue())
         self.assertEqual(HttpLog.objects.count(), 0)
+
+    def test_query_string_filtering_csv_export_and_security_headers(self):
+        HttpLog.objects.create(method='POST', route='api/login/', status_code=401, duration_ms=4.2)
+        HttpLog.objects.create(method='GET', route='api/update-profile/', status_code=200, duration_ms=1.8)
+        self.auth_as(self.admin)
+
+        filtered = self.client.get('/api/monitoring/logs/?method=post&status_code=401&route=login')
+        self.assertEqual(filtered.status_code, 200)
+        self.assertEqual(filtered.data['count'], 1)
+        self.assertEqual(filtered.data['results'][0]['method'], 'POST')
+        self.assertEqual(filtered.get('X-Content-Type-Options'), 'nosniff')
+        self.assertEqual(filtered.get('Referrer-Policy'), 'same-origin')
+
+        invalid_status = self.client.get('/api/monitoring/logs/?status_code=abc')
+        self.assertEqual(invalid_status.status_code, 400)
+
+        csv_res = self.client.get('/api/monitoring/logs/export/?method=POST')
+        self.assertEqual(csv_res.status_code, 200)
+        self.assertIn('text/csv', csv_res.get('Content-Type', ''))
+        self.assertIn('attachment; filename="http_logs.csv"', csv_res.get('Content-Disposition', ''))
+        csv_text = csv_res.content.decode('utf-8-sig')
+        self.assertIn('id,created_at,method,route,status_code,duration_ms', csv_text)
+        self.assertIn('api/login/', csv_text)
+        self.assertNotIn('api/update-profile/', csv_text)
+
+        gzip_res = self.client.get('/', HTTP_ACCEPT_ENCODING='gzip')
+        self.assertEqual(gzip_res.status_code, 200)
+        self.assertEqual(gzip_res.get('Content-Encoding'), 'gzip')

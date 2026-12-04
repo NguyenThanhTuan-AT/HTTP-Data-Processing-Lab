@@ -5,7 +5,10 @@
   <div>
     <h1>Dashboard Giám sát HTTP</h1>
   </div>
-  <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới</button>
+  <div class="form-row">
+    <button id="dash-export-btn" type="button" class="btn btn-secondary btn-sm">Xuất CSV</button>
+    <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới</button>
+  </div>
 </header>
 
 <div id="dash-alert" class="hidden"></div>
@@ -45,7 +48,21 @@
 </section>
 
 <section class="card">
-  <h2 class="card-title">Nhật ký Metadata HTTP</h2>
+  <div class="form-row" style="justify-content: space-between; margin-bottom: 12px;">
+    <h2 class="card-title" style="margin: 0;">Nhật ký Metadata HTTP</h2>
+    <div class="form-row">
+      <select id="dash-filter-method" class="form-control mono" style="width: 112px; min-height: 30px; padding: 4px 8px;" aria-label="Lọc theo Method">
+        <option value="">Method: Tất cả</option>
+        <option value="GET">GET</option>
+        <option value="POST">POST</option>
+        <option value="PUT">PUT</option>
+        <option value="PATCH">PATCH</option>
+        <option value="DELETE">DELETE</option>
+      </select>
+      <input id="dash-filter-status" class="form-control mono" type="number" min="100" max="599" placeholder="Status (vd: 400)" style="width: 136px; min-height: 30px; padding: 4px 8px;" aria-label="Lọc theo Status Code">
+      <button id="dash-filter-btn" type="button" class="btn btn-secondary btn-sm">Lọc</button>
+    </div>
+  </div>
   <div class="table-wrap">
     <table class="data-table">
       <thead>
