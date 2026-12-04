@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>Dashboard Giám sát HTTP</h1>
+  </div>
+  <button id="dash-refresh-btn" type="button" class="btn btn-primary btn-sm">Làm mới</button>
+</header>
+
+<div id="dash-alert" class="hidden"></div>
+
+<section class="kpi-strip">
+  <div class="kpi-cell">
+    <div class="kpi-label">Tổng Request</div>
+    <div id="kpi-total-count" class="kpi-value">—</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Latency trung bình</div>
+    <div id="kpi-avg-duration" class="kpi-value">—</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Nhóm Method</div>
+    <div id="kpi-method-types" class="kpi-value">—</div>
+  </div>
+  <div class="kpi-cell">
+    <div class="kpi-label">Nhóm Status Code</div>
+    <div id="kpi-status-types" class="kpi-value">—</div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <article class="card">
+    <h2 class="card-title">Theo HTTP Method</h2>
+    <div id="chart-by-method" class="bar-list">
+      <p class="muted small">Chưa có dữ liệu.</p>
+    </div>
+  </article>
+  <article class="card">
+    <h2 class="card-title">Theo Status Code</h2>
+    <div id="chart-by-status" class="bar-list">
+      <p class="muted small">Chưa có dữ liệu.</p>
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <h2 class="card-title">Nhật ký Metadata HTTP</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Thời điểm</th>
+          <th>Method</th>
+          <th>Route</th>
+          <th>Status</th>
+          <th>Duration (ms)</th>
+        </tr>
+      </thead>
+      <tbody id="dash-logs-tbody">
+        <tr><td colspan="6" class="muted">Đang tải nhật ký...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination">
+    <span id="dash-page-info" class="small muted">Trang 1</span>
+    <div class="form-row">
+      <button id="dash-prev-btn" type="button" class="btn btn-secondary btn-sm" disabled>Trang trước</button>
+      <button id="dash-next-btn" type="button" class="btn btn-secondary btn-sm" disabled>Trang sau</button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

@@ -1,15 +1,25 @@
-# Trạng thái khởi tạo
+# Trạng thái dự án
 
-Ngày ghi nhận: 04/12/2026. Bộ khung dự án mới sử dụng quy ước v0.1.0; chưa xác nhận có release/tag.
+Ngày cập nhật: 04/12/2026. Phiên bản tích hợp MVP: `v0.2.0`.
 
 ## Hiện trạng mã nguồn
 
-Có Django/DRF, SQLite, custom User, JWT, API tài khoản, middleware metadata HTTP và API thống kê admin. Có migrations, kiểm thử tích hợp và script kiểm tra khởi động sạch.
+Đã hoàn thiện và tích hợp đầy đủ các module MVP:
+- `accounts/` & `authentication/`: Custom `User`, đăng ký/validation, JWT login/refresh, hồ sơ `GET/PUT/PATCH`, phân quyền Admin, lệnh `ensure_local_admin` và script `scripts/run_local.ps1`.
+- `webui/`, `templates/`, `static/`: Bảng API (`/`), HTTP Inspector kiểu Postman (allowlist nội bộ), Dashboard Monitoring, Security Lab UI, Hồ sơ, Quản lý người dùng, Đăng nhập/Đăng ký, trang Cài đặt (Sáng/Tối/Hệ thống) và phục vụ tệp tĩnh an toàn khi `DEBUG=false`.
+- `security_lab/`: Model `LabEntry` tách biệt khỏi tài khoản thật, API `/lab/`, `/lab/entries/`, `/lab/reset/`, và `/lab/render/` (mặc định đã vá + CSP; chế độ mô phỏng trước vá chỉ chạy cục bộ loopback khi có xác nhận tường minh).
+- `monitoring/` & `postman/`: `HttpLogMiddleware` chịu lỗi DB, chính sách retention (`prune_old_logs`, `POST /api/monitoring/prune/`, `manage.py prune_http_logs`), Postman Collection & Environment cục bộ (không chứa secret).
 
-Chưa có giao diện nghiệp vụ, HTTP Inspector, Dashboard trực quan, thực nghiệm XSS, retention cho nhật ký hoặc xác minh production. Kế hoạch kiểm thử không đồng nghĩa với toàn bộ ca đã đạt.
+## Kết quả kiểm thử tự động
 
-## Kết quả kiểm thử đã ghi nhận trước đợt chỉnh tài liệu
+- `manage.py check`: `0 issues`.
+- `manage.py makemigrations --check --dry-run`: `No changes detected`.
+- `manage.py test --verbosity 2`: **27/27 tests PASS**.
+- `scripts/verify_clean_start.py`: **PASS** (bản sao sạch, database mới, migrate/check, chạy HTTP server cục bộ thật).
+- Kiểm tra cú pháp JSON (`postman/*.json`) và JavaScript (`static/js/*.js`): **OK**.
 
-Nhật ký khởi tạo ghi nhận migrate thành công, 10/10 test tự động đạt và script `scripts/verify_clean_start.py` đạt trên máy phát triển với database mới. Đây là kết quả lịch sử, không phải lần chạy lại trong đợt chỉnh tài liệu và không chứng minh cài đặt thành công trên máy của cả nhóm. Chưa xác nhận CI đạt, toàn bộ 22 ca kiểm thử, hiệu suất hoặc production.
+## Phạm vi còn lại (ngoài mã nguồn)
 
-Mỗi thành viên cần tự xác minh môi trường theo mẫu nội bộ. Không lưu database, khóa bí mật hoặc dữ liệu tài khoản thật trong repository.
+- Xác nhận chạy cục bộ trên máy các thành viên còn lại theo [mẫu nội bộ](internal/MEMBER_CONFIRMATION.md).
+- Thu thập ảnh minh chứng thực tế, biên soạn báo cáo Word và Slide thuyết trình.
+- Không lưu `db.sqlite3`, `.env`, `.local-secret` hoặc dữ liệu tài khoản thật trong repository.

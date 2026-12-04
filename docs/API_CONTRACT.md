@@ -16,11 +16,15 @@ Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: acce
 | DELETE | /api/user/{id}/ | Admin | id user thường | 204: không body |
 | GET | /api/monitoring/logs/?page=1 | Admin | page | 200: phân trang HttpLog |
 | GET | /api/monitoring/stats/ | Admin | — | 200: thống kê |
-| GET | /lab/ | Admin | — | Hiện 501 chưa triển khai |
+| POST | /api/monitoring/prune/ | Admin | max_rows, max_age_days tùy chọn | 200: deleted, remaining |
+| GET | /lab/ | Admin | — | 200: trạng thái Security Lab |
+| GET/POST | /lab/entries/ | Admin | author_alias, content | 200/201: danh sách hoặc tạo bản ghi giả |
+| POST | /lab/reset/ | Admin | — | 200: khôi phục dữ liệu mẫu |
+| GET | /lab/render/ | Local | mode=safe (mặc định) hoặc mode=unsafe&confirm=local | 200 HTML; 403 nếu gọi unsafe từ ngoài loopback |
 
 User response: `{id, username, email, fullname, avatar, cover_image, is_staff, is_active}`. Không trả password. Profile không cho sửa username/is_staff/is_active/id; DRF bỏ qua read-only và trường lạ, không dùng chúng để đổi quyền. Email unique theo giá trị SQLite (không cam kết unique không phân biệt hoa/thường). Username theo validator mặc định Django; fullname ≤100, URL ≤200 ký tự. Password tối thiểu 8 ký tự, qua validator Django, chỉ lưu hash.
 
-Phân trang: `{count: 1, next: null, previous: null, results: [...]}`; 20 dòng/trang. HttpLog: `{id, created_at, method, route, status_code, duration_ms}`. route là pattern URL, không phải URL thô/query. Monitoring tự loại request `/api/monitoring/` khỏi log. Chưa có retention, cần bổ sung trước demo dài.
+Phân trang: `{count: 1, next: null, previous: null, results: [...]}`; 20 dòng/trang. HttpLog: `{id, created_at, method, route, status_code, duration_ms}`. route là pattern URL, không phải URL thô/query. Monitoring tự loại request `/api/monitoring/` khỏi log và áp dụng retention mặc định giữ tối đa 5000 bản ghi / 30 ngày (tự động cắt gọn mỗi 200 request, hoặc chạy thủ công qua `/api/monitoring/prune/` và `manage.py prune_http_logs`).
 
 Stats ví dụ hình dạng, không phải số liệu đã đo: `{count: 2, average_duration_ms: 4.5, by_method: [{method: 'GET', count: 2}], by_status: [{status_code: 200, count: 2}]}`. Khi rỗng: count=0, average=0, hai mảng rỗng.
 

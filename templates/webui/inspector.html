@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>HTTP Inspector</h1>
+  </div>
+</header>
+
+<div id="inspector-alert" class="hidden"></div>
+
+<form id="inspector-form">
+  <!-- Hidden native selects kept in sync for form semantics -->
+  <select id="insp-method" class="hidden" aria-hidden="true">
+    <option value="GET">GET</option>
+    <option value="POST">POST</option>
+    <option value="PUT">PUT</option>
+    <option value="PATCH">PATCH</option>
+    <option value="DELETE">DELETE</option>
+  </select>
+  <select id="insp-endpoint" class="hidden" aria-hidden="true"></select>
+
+  <!-- Postman-style Unified Request Bar -->
+  <div class="pm-toolbar">
+    <div class="pm-url-group">
+      <div class="pm-method-wrap" id="pm-method-dropdown">
+        <button type="button" id="pm-method-trigger" class="pm-method-trigger" aria-haspopup="listbox" aria-expanded="false">
+          <span id="pm-method-label" class="method-GET">GET</span>
+          <svg class="pm-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div id="pm-method-menu" class="pm-dropdown-menu hidden" role="listbox" aria-label="Chọn HTTP Method"></div>
+      </div>
+
+      <div class="pm-endpoint-wrap" id="pm-endpoint-dropdown">
+        <button type="button" id="pm-endpoint-trigger" class="pm-endpoint-trigger" aria-haspopup="listbox" aria-expanded="false">
+          <span id="pm-endpoint-path" class="pm-endpoint-path">/api/user/</span>
+          <span id="pm-endpoint-hint" class="pm-endpoint-hint"></span>
+          <svg class="pm-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div id="pm-endpoint-menu" class="pm-dropdown-menu pm-endpoint-menu hidden" role="listbox" aria-label="Chọn API nội bộ"></div>
+      </div>
+    </div>
+
+    <button id="insp-send-btn" type="submit" class="pm-send-btn">Send</button>
+  </div>
+
+  <p id="insp-endpoint-desc" class="hidden"></p>
+
+  <div class="split-workbench">
+    <section class="workbench-pane">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn req-tab-btn active" data-req-tab="req-body">
+          <span>Body</span>
+          <span id="dot-req-body" class="tab-dot hidden"></span>
+        </button>
+        <button type="button" class="tab-btn req-tab-btn" data-req-tab="req-auth">
+          <span>Authorization</span>
+          <span id="dot-req-auth" class="tab-dot"></span>
+        </button>
+        <button type="button" class="tab-btn req-tab-btn" data-req-tab="req-params">
+          <span>Params</span>
+          <span id="dot-req-params" class="tab-dot hidden"></span>
+        </button>
+      </div>
+
+      <div id="pane-req-body">
+        <div class="form-row" style="justify-content: space-between; margin-bottom: 8px;">
+          <span class="small muted mono">raw · JSON (UTF-8)</span>
+          <div class="form-row">
+            <button id="insp-fill-valid-btn" type="button" class="btn btn-secondary btn-sm">Mẫu hợp lệ</button>
+            <button id="insp-fill-broken-btn" type="button" class="btn btn-secondary btn-sm">JSON lỗi (400)</button>
+          </div>
+        </div>
+        <textarea id="insp-body" class="form-control mono" rows="11" placeholder='{"key": "value"}'></textarea>
+      </div>
+
+      <div id="pane-req-auth" class="hidden">
+        <div class="form-stack">
+          <div class="form-group">
+            <label for="insp-auth-mode">Authorization Header</label>
+            <select id="insp-auth-mode" class="form-control">
+              <option value="session">Bearer Token (JWT hiện tại)</option>
+              <option value="none">No Auth</option>
+              <option value="invalid">Invalid Bearer Token</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="pane-req-params" class="hidden">
+        <div class="form-stack">
+          <div id="insp-id-wrap" class="form-group hidden">
+            <label for="insp-path-id">Path Parameter <span class="mono">{id}</span></label>
+            <input id="insp-path-id" class="form-control mono" type="number" min="1" value="1">
+          </div>
+          <div id="insp-page-wrap" class="form-group hidden">
+            <label for="insp-query-page">Query Parameter <span class="mono">?page=</span></label>
+            <input id="insp-query-page" class="form-control mono" type="number" min="1" value="1">
+          </div>
+          <p id="insp-no-params-note" class="small muted" style="margin: 0;">
+            Endpoint đang chọn không yêu cầu tham số đường dẫn hay query.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="workbench-pane">
+      <div class="form-row" style="justify-content: space-between; margin-bottom: 8px;">
+        <h2 class="card-title" style="margin: 0;">Response</h2>
+        <div class="pm-response-meta">
+          <span class="pm-metric">Status: <span id="insp-status-badge" class="badge badge-neutral">Chưa gửi</span></span>
+          <span class="pm-metric">Time: <strong id="insp-duration">—</strong></span>
+          <span class="pm-metric">Size: <strong id="insp-size">—</strong></span>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn res-tab-btn active" data-tab="res-body">Body</button>
+        <button type="button" class="tab-btn res-tab-btn" data-tab="res-headers">Headers</button>
+        <button type="button" class="tab-btn res-tab-btn" data-tab="req-raw">Raw Request</button>
+      </div>
+
+      <div id="tab-res-body">
+        <pre id="insp-res-body-box" class="code-box">Chọn endpoint phía trên và nhấn "Send" để quan sát phản hồi.</pre>
+      </div>
+      <div id="tab-res-headers" class="hidden">
+        <pre id="insp-res-headers-box" class="code-box">{}</pre>
+      </div>
+      <div id="tab-req-raw" class="hidden">
+        <pre id="insp-req-raw-box" class="code-box">Chưa có request nào được gửi.</pre>
+      </div>
+    </section>
+  </div>
+</form>
+
+<section class="card">
+  <h2 class="card-title">Lịch sử phiên kiểm thử</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Thời điểm</th>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Status</th>
+          <th>Latency</th>
+        </tr>
+      </thead>
+      <tbody id="insp-history-tbody">
+        <tr><td colspan="5" class="muted">Chưa có request nào trong phiên hiện tại.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/inspector.js' %}"></script>
+{% endblock %}

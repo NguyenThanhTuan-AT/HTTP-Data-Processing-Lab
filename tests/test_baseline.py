@@ -112,4 +112,4 @@ class BaselineTests(TestCase):
     def test_home_and_lab_status(self):
         self.assertContains(self.client.get('/'), 'HTTP Data Processing Lab')
         self.login_as(self.admin)
-        self.assertEqual(self.client.get('/lab/').status_code, 501)
+        self.assertEqual(self.client.get('/lab/').status_code, 200)
