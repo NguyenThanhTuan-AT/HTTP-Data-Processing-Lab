@@ -6,10 +6,10 @@ Bộ khởi tạo dự án ngày 04/12/2026 phục vụ phát triển MVP cục 
 
 ## Chạy trên Windows (Python 3.12, Git)
 
-Repo GitHub chưa được tạo: chưa có URL clone đã xác minh. Khi có URL repo private, tài khoản phải chấp nhận lời mời trước.
+Repo private: https://github.com/NguyenThanhTuan-AT/HTTP-Data-Processing-Lab . Thành viên phải chấp nhận lời mời trước khi clone. Đã có main, develop và 4 nhánh feature trên remote; chưa xác nhận cả 4 người có quyền/chạy thành công.
 
 ```powershell
-git clone <URL_REPO_DA_XAC_MINH>
+git clone https://github.com/NguyenThanhTuan-AT/HTTP-Data-Processing-Lab.git
 cd HTTP-Data-Processing-Lab
 git switch develop
 python -m venv .venv
