@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}HTTP Inspector — HTTP Data Processing Lab{% endblock %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <h1>HTTP Inspector (Allowlist nội bộ)</h1>
+    <p>Gửi HTTP Request thật đến các API nội bộ được cấp phép, quan sát Header (đã che xác thực), JSON Body, Status Code và thời gian phản hồi.</p>
+  </div>
+</section>
+
+<div id="inspector-alert" class="hidden"></div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2 class="card-title">Cấu hình HTTP Request</h2>
+    <form id="inspector-form" class="form-stack">
+      <div class="form-group">
+        <label for="insp-endpoint">Chọn API nội bộ (Allowlist)</label>
+        <select id="insp-endpoint" class="form-control"></select>
+        <span id="insp-endpoint-desc" class="small muted"></span>
+      </div>
+
+      <div class="grid-2" style="gap: 10px;">
+        <div class="form-group">
+          <label for="insp-method">HTTP Method (có thể đổi để thử 405)</label>
+          <select id="insp-method" class="form-control mono">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+            <option value="PUT">PUT</option>
+            <option value="PATCH">PATCH</option>
+            <option value="DELETE">DELETE</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="insp-auth-mode">Chế độ xác thực (Authorization)</label>
+          <select id="insp-auth-mode" class="form-control">
+            <option value="session">Dùng JWT phiên hiện tại (Bearer)</option>
+            <option value="none">Không gửi Authorization (test 401)</option>
+            <option value="invalid">Gửi Bearer token sai (test 401)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap: 10px;">
+        <div id="insp-id-wrap" class="form-group hidden">
+          <label for="insp-path-id">Tham số {id}</label>
+          <input id="insp-path-id" class="form-control mono" type="number" min="1" value="1">
+        </div>
+        <div id="insp-page-wrap" class="form-group hidden">
+          <label for="insp-query-page">Query ?page=</label>
+          <input id="insp-query-page" class="form-control mono" type="number" min="1" value="1">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="insp-body">Request Body (JSON UTF-8)</label>
+        <textarea id="insp-body" class="form-control mono" rows="8" placeholder='{"key": "value"}'></textarea>
+        <div class="form-row" style="margin-top: 4px;">
+          <button id="insp-fill-valid-btn" type="button" class="btn btn-secondary btn-sm">Điền JSON mẫu hợp lệ</button>
+          <button id="insp-fill-broken-btn" type="button" class="btn btn-secondary btn-sm">Thử JSON lỗi cú pháp (400)</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <button id="insp-send-btn" type="submit" class="btn btn-primary">Gửi Request thật</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="card-title">Quan sát Request &amp; Response</h2>
+    <div class="form-row" style="margin-bottom: 12px;">
+      <span>Status:</span>
+      <span id="insp-status-badge" class="badge badge-neutral">Chưa gửi</span>
+      <span>Thời gian: <strong id="insp-duration">—</strong></span>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-btn active" data-tab="res-body">Response Body</button>
+      <button type="button" class="tab-btn" data-tab="res-headers">Response Headers</button>
+      <button type="button" class="tab-btn" data-tab="req-raw">Request đã gửi (đã che token)</button>
+    </div>
+
+    <div id="tab-res-body">
+      <pre id="insp-res-body-box" class="code-box">Nhấn "Gửi Request thật" để quan sát dữ liệu phản hồi từ server.</pre>
+    </div>
+    <div id="tab-res-headers" class="hidden">
+      <pre id="insp-res-headers-box" class="code-box">{}</pre>
+    </div>
+    <div id="tab-req-raw" class="hidden">
+      <pre id="insp-req-raw-box" class="code-box">Chưa có request nào được gửi.</pre>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <h2 class="card-title">Lịch sử phiên Inspector (tạm thời trên trình duyệt)</h2>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Thời điểm</th>
+          <th>Method</th>
+          <th>Endpoint</th>
+          <th>Status</th>
+          <th>Thời gian (ms)</th>
+        </tr>
+      </thead>
+      <tbody id="insp-history-tbody">
+        <tr><td colspan="5" class="muted">Chưa có request nào trong phiên hiện tại.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/inspector.js' %}"></script>
+{% endblock %}
