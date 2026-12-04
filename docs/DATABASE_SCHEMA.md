@@ -1,0 +1,24 @@
+# Database Schema — SQLite baseline mới
+
+User kế thừa Django AbstractUser (`accounts_user`), khóa BigAutoField id. Migration thực tế là nguồn đối chiếu: `accounts/migrations/0001_initial.py`.
+
+| Trường | Kiểu / ràng buộc |
+|---|---|
+| id | integer PK auto |
+| username | varchar(150), unique, validator Django |
+| email | varchar(254), unique, bắt buộc khi đăng ký API |
+| password | varchar(128), hash Django; không trả qua API |
+| fullname | varchar(100), blank, mặc định chuỗi rỗng |
+| avatar, cover_image | URL varchar(200), blank |
+| is_staff | bool false; quản trị API |
+| is_superuser | bool false; quyền Django |
+| is_active | bool true |
+| first_name, last_name | varchar(150), kế thừa; không expose trong API baseline |
+| date_joined | datetime, now |
+| last_login | datetime nullable |
+
+Quan hệ kế thừa: User ↔ Group và User ↔ Permission qua bảng many-to-many. Không dùng bảng role riêng. Các bảng auth_permission, auth_group, django_content_type, django_session, django_admin_log do Django quản lý.
+
+`monitoring_httplog`: id BigAutoField PK; created_at datetime auto_now_add có index; method varchar(16); route varchar(200); status_code positive small int; duration_ms float ≥0 do middleware tạo. Không có FK tới User, không ghi IP/header/query/body/token. Nhật ký phục vụ thực nghiệm cục bộ; chưa có policy xóa định kỳ.
+
+Security Lab chưa có model; không tái sử dụng tài khoản thật cho dữ liệu XSS. Chưa có database của V1 để đối chiếu. Không đưa db.sqlite3 hoặc dữ liệu cá nhân lên GitHub/Drive. Migrations phải commit. Sau clone chạy migrate; không chia sẻ database nhị phân giữa thành viên.
