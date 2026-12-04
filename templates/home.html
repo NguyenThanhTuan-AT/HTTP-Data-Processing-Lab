@@ -1,14 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Bảng API — HTTP Data Processing Lab{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
     <h1>HTTP Data Processing Lab</h1>
-    <p>Danh mục endpoint kiểm thử của hệ thống — chọn trực tiếp bất kỳ API nào để mở trong HTTP Inspector.</p>
   </div>
   <div class="form-row">
     <a class="btn btn-primary btn-sm" href="{% url 'inspector' %}">Mở Inspector</a>
-    <a class="btn btn-secondary btn-sm" href="{% url 'security_lab' %}">Mở Security Lab</a>
+    <a class="btn btn-secondary btn-sm" href="{% url 'security_lab' %}">Security Lab</a>
   </div>
 </header>
 

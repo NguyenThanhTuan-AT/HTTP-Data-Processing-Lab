@@ -1,11 +1,9 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Security Lab — HTTP Data Processing Lab{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
     <h1>Security Lab</h1>
-    <p>Thực nghiệm Stored-XSS cục bộ trên dữ liệu giả tách biệt — so sánh chế độ Đã vá và Trước vá.</p>
   </div>
   <button id="lab-reset-btn" type="button" class="btn btn-secondary btn-sm">Khôi phục dữ liệu mẫu</button>
 </header>
@@ -46,9 +44,7 @@
       <button id="lab-mode-safe-btn" type="button" class="tab-btn active">Sau khi vá (Escaped + CSP)</button>
       <button id="lab-mode-unsafe-btn" type="button" class="tab-btn">Trước khi vá (Local-only)</button>
     </div>
-    <p id="lab-mode-note" class="small muted">
-      Đang hiển thị <span class="mono">/lab/render/?mode=safe</span> — escape mặc định và chặn thực thi script.
-    </p>
+    <p id="lab-mode-note" class="hidden"></p>
     <iframe
       id="lab-preview-frame"
       title="Security Lab Sandbox Preview"
