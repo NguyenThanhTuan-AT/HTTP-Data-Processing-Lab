@@ -20,6 +20,7 @@ class WebUiTests(TestCase):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, heading)
+                self.assertContains(response, '<title>HTTP Data Processing Lab</title>')
                 self.assertContains(response, '/static/css/app.css')
                 self.assertContains(response, '/static/js/app.js')
                 self.assertContains(response, 'data-theme-choice="light"')

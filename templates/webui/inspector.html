@@ -1,11 +1,9 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}HTTP Inspector — HTTP Data Processing Lab{% endblock %}
 {% block content %}
 <header class="page-header">
   <div>
     <h1>HTTP Inspector</h1>
-    <p>Gửi request thật đến allowlist nội bộ, kiểm chứng mã trạng thái HTTP, header (đã che token) và độ trễ.</p>
   </div>
 </header>
 
@@ -46,7 +44,7 @@
     <button id="insp-send-btn" type="submit" class="pm-send-btn">Send</button>
   </div>
 
-  <p id="insp-endpoint-desc" class="small muted" style="margin: 0 0 12px 2px;"></p>
+  <p id="insp-endpoint-desc" class="hidden"></p>
 
   <div class="split-workbench">
     <section class="workbench-pane">
@@ -79,16 +77,13 @@
       <div id="pane-req-auth" class="hidden">
         <div class="form-stack">
           <div class="form-group">
-            <label for="insp-auth-mode">Chế độ gửi Authorization Header</label>
+            <label for="insp-auth-mode">Authorization Header</label>
             <select id="insp-auth-mode" class="form-control">
-              <option value="session">Bearer Token — Dùng JWT phiên hiện tại</option>
-              <option value="none">No Auth — Không gửi Header (test 401)</option>
-              <option value="invalid">Invalid Bearer — Gửi token sai (test 401)</option>
+              <option value="session">Bearer Token (JWT hiện tại)</option>
+              <option value="none">No Auth</option>
+              <option value="invalid">Invalid Bearer Token</option>
             </select>
           </div>
-          <p class="small muted" style="margin: 0;">
-            Giá trị thật của JWT luôn được tự động che thành <span class="mono">Bearer ********</span> ở khung Raw Request để đảm bảo an toàn khi chụp ảnh báo cáo.
-          </p>
         </div>
       </div>
 
