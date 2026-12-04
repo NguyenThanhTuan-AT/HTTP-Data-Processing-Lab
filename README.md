@@ -4,17 +4,17 @@
 
 Dự án được nhóm 4 sinh viên xây dựng trong năm 2026 nhằm tìm hiểu xử lý JSON, HTTP Request–Response, xác thực JWT, giám sát metadata HTTP và thực nghiệm bảo mật Stored-XSS. Quản lý tài khoản là nghiệp vụ minh họa.
 
-## Tính năng đã triển khai (`v0.2.0`)
+## Tính năng đã triển khai (`v0.3.0`)
 
-- **Xác thực & Quản lý tài khoản (REST API + JWT)**: Đăng ký (`POST /api/user/`), đăng nhập (`POST /api/login/`), làm mới token (`POST /api/token/refresh/`), xem/cập nhật hồ sơ (`GET/PUT/PATCH /api/update-profile/`), danh sách phân trang & xóa tài khoản thường cho Admin (`GET /api/user/`, `DELETE /api/user/{id}/`).
+- **Xác thực & Bảo mật HTTP/JWT**: Đăng ký (`POST /api/user/`), đăng nhập (`POST /api/login/` có `ScopedRateThrottle` chống brute-force trả `429`), làm mới token (`POST /api/token/refresh/`), đăng xuất thu hồi Refresh Token (`POST /api/logout/` qua JWT Blacklist), xem/cập nhật hồ sơ (`GET/PUT/PATCH /api/update-profile/`), danh sách phân trang có lọc `?search=&is_staff=` và xóa tài khoản thường cho Admin (`GET /api/user/`, `DELETE /api/user/{id}/`), kèm header `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` và nén `GZipMiddleware`.
 - **Giao diện Lab trực quan (HTML/CSS/JS thuần)**:
   - Bảng danh mục API (`/`) bấm nhảy trực tiếp vào kiểm thử.
   - **HTTP Inspector** (`/inspector/`): thanh Request hợp nhất kiểu Postman với allowlist API nội bộ, dropdown Method phân màu, thử JSON lỗi cú pháp (`400`), thử thiếu/sai token (`401`), hiển thị Status/Time/Size và tự động che `Authorization` ở Raw Request.
-  - **Dashboard Monitoring** (`/dashboard/`): thống kê số lượng request, latency trung bình, biểu đồ phân bố theo Method/Status Code và bảng nhật ký metadata HTTP có phân trang.
+  - **Dashboard Monitoring** (`/dashboard/`): thống kê số lượng request, latency trung bình, biểu đồ phân bố theo Method/Status Code, bảng nhật ký metadata hỗ trợ lọc `Query String` (`?method=&status_code=`) và nút **Xuất CSV** (`text/csv`).
   - **Security Lab** (`/security-lab/`): thực nghiệm Stored-XSS cục bộ trên dữ liệu giả tách biệt (`LabEntry`), mặc định chạy chế độ **Đã vá** (Django auto-escaping + `CSP: script-src 'none'`) kèm tab so sánh **Trước khi vá** (`local-only` loopback).
   - **Hồ sơ**, **Quản lý người dùng**, **Đăng nhập / Đăng ký** và trang **Cài đặt** (`/settings/`) chuyển đổi giao diện **Sáng / Tối / Hệ thống**.
-- **Giám sát & Retention**: `HttpLogMiddleware` chỉ lưu metadata (không lưu body, query, header hay token), chịu lỗi DB, tự động cắt gọn định kỳ và hỗ trợ dọn thủ công qua `POST /api/monitoring/prune/` hoặc `manage.py prune_http_logs`.
-- **Kiểm thử & Postman**: 27 ca kiểm thử tự động (`accounts`, `authentication`, `monitoring`, `security_lab`, `webui`, `tests`), script `scripts/verify_clean_start.py` và bộ Postman Collection tại `postman/`.
+- **Giám sát, Retention & Đo hiệu suất**: `HttpLogMiddleware` chỉ lưu metadata (không lưu body, query, header hay token), chịu lỗi DB, tự động cắt gọn định kỳ, xuất CSV (`GET /api/monitoring/logs/export/`), dọn log thủ công (`POST /api/monitoring/prune/`, `manage.py prune_http_logs`), và script đo hiệu suất thực nghiệm `scripts/benchmark_local.py` (`min/median/p95/max`).
+- **Kiểm thử & Postman**: 31 ca kiểm thử tự động (`accounts`, `authentication`, `monitoring`, `security_lab`, `webui`, `tests`), script `scripts/verify_clean_start.py` và bộ Postman Collection tại `postman/`.
 
 > *Phạm vi:* Hệ thống phục vụ học tập và thực nghiệm cục bộ (SQLite, `127.0.0.1`), không nhằm triển khai công khai production.
 

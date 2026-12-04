@@ -2,19 +2,21 @@
 
 Bộ khung khởi tạo v0.1.0, JSON UTF-8, trailing slash bắt buộc; base local `http://127.0.0.1:8000`. ID là integer, thời gian ISO 8601 UTC, duration_ms là số không âm.
 
-Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: access 5 phút, refresh 1 ngày; chưa có logout/blacklist/rotation. User inactive không đăng nhập được. Admin là `is_staff=true`; không có API tự nâng quyền.
+Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: access 5 phút, refresh 1 ngày; hỗ trợ thu hồi refresh token qua `POST /api/logout/` (token blacklist). `POST /api/login/` áp dụng `ScopedRateThrottle` (`login`, mặc định `30/min`) trả `429 Too Many Requests` kèm `Retry-After`. User inactive không đăng nhập được. Admin là `is_staff=true`; không có API tự nâng quyền.
 
 | Method | Endpoint | Quyền | Input | Thành công |
 |---|---|---|---|---|
 | POST | /api/user/ | Public | username, email, password; fullname tùy chọn | 201: id, username, email, fullname |
-| GET | /api/user/?page=1 | Admin | page dương | 200: phân trang User |
-| POST | /api/login/ | Public | username, password | 200: access, refresh |
-| POST | /api/token/refresh/ | Refresh JWT hợp lệ | refresh | 200: access |
+| GET | /api/user/?page=1&search=&is_staff= | Admin | page dương, search/is_staff tùy chọn | 200: phân trang User |
+| POST | /api/login/ | Public | username, password | 200: access, refresh (429 nếu quá tần suất) |
+| POST | /api/token/refresh/ | Refresh JWT hợp lệ | refresh | 200: access (401 nếu đã blacklist) |
+| POST | /api/logout/ | User | refresh | 200: thu hồi refresh token |
 | GET | /api/update-profile/ | User | — | 200: User hiện tại |
 | PUT | /api/update-profile/ | User | email bắt buộc; fullname/avatar/cover_image tùy chọn | 200: User hiện tại |
 | PATCH | /api/update-profile/ | User | một phần email/fullname/avatar/cover_image | 200: User hiện tại |
 | DELETE | /api/user/{id}/ | Admin | id user thường | 204: không body |
-| GET | /api/monitoring/logs/?page=1 | Admin | page | 200: phân trang HttpLog |
+| GET | /api/monitoring/logs/?page=1&method=&status_code=&route= | Admin | page, bộ lọc tùy chọn | 200: phân trang HttpLog |
+| GET | /api/monitoring/logs/export/ | Admin | bộ lọc method/status_code/route tùy chọn | 200: `text/csv` (Content-Disposition) |
 | GET | /api/monitoring/stats/ | Admin | — | 200: thống kê |
 | POST | /api/monitoring/prune/ | Admin | max_rows, max_age_days tùy chọn | 200: deleted, remaining |
 | GET | /lab/ | Admin | — | 200: trạng thái Security Lab |
@@ -36,7 +38,8 @@ Stats ví dụ hình dạng, không phải số liệu đã đo: `{count: 2, ave
 - 404: id không tồn tại, trang không tồn tại; route ngoài API có thể trả HTML 404 mặc định Django.
 - 405: method không hỗ trợ (sau kiểm tra auth/permission).
 - 500: lỗi ngoài dự kiến, không phải thành công.
-- 429 chưa cấu hình trong baseline; cần đánh giá throttling trước khi triển khai công khai.
+- 429: vượt giới hạn tần suất `POST /api/login/` (`ScopedRateThrottle`, kèm header `Retry-After`).
+- HTTP headers bổ sung: `GZipMiddleware` (`Content-Encoding: gzip` khi client gửi `Accept-Encoding: gzip`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 
 ## Ma trận quyền và tích hợp
 
