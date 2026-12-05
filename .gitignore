@@ -11,3 +11,9 @@ test_*.sqlite3
 .vscode/
 .pytest_cache/
 .coverage
+
+# Local SQLite databases and backups
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm

@@ -1,6 +1,10 @@
 from django.shortcuts import render
+from authentication.browser import browser_user
+from rest_framework_simplejwt.authentication import JWTAuthentication
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from rest_framework import status
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
@@ -77,6 +81,16 @@ def lab_reset(request):
 @xframe_options_sameorigin
 def lab_render(request):
     """Render synthetic LabEntry records in patched (default) or local-only vulnerable mode."""
+    user = browser_user(request) if not request.META.get('HTTP_AUTHORIZATION') else None
+    if request.META.get('HTTP_AUTHORIZATION'):
+        try:
+            result = JWTAuthentication().authenticate(request)
+            user = result[0] if result else None
+        except (AuthenticationFailed, InvalidToken):
+            user = None
+    if not user or not user.is_active or not user.is_staff:
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden('Không có quyền truy cập.')
     ensure_seed_entries()
     mode = request.GET.get('mode', 'safe').strip().lower()
     confirm = request.GET.get('confirm', '').strip().lower()
@@ -94,6 +108,8 @@ def lab_render(request):
                 status=403,
             )
         response = render(request, 'security_lab/render_unsafe.html', {'entries': entries, 'theme': theme})
+        response['Content-Security-Policy'] = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+        response['Cache-Control'] = 'no-store'
         response['X-XSS-Lab-Mode'] = 'vulnerable-local-only'
         return response
 

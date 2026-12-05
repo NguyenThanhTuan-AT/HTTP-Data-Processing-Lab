@@ -19,6 +19,9 @@ class WebUiTests(TestCase):
         for url, heading in routes:
             with self.subTest(url=url):
                 response = self.client.get(url)
+                if url in {'/profile/', '/users/', '/inspector/', '/dashboard/', '/security-lab/'}:
+                    self.assertEqual(response.status_code, 302)
+                    continue
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, heading)
                 self.assertContains(response, '<title>HTTP Data Processing Lab</title>')
