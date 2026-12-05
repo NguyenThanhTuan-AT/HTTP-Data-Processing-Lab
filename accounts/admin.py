@@ -10,11 +10,25 @@ admin.site.empty_value_display = '—'
 
 @admin.register(User)
 class LabUserAdmin(UserAdmin):
-    list_display = ('username', 'email', 'fullname', 'is_active', 'is_staff', 'last_login')
+    list_display = ('username', 'email', 'fullname', 'is_active', 'is_staff', 'is_superuser', 'last_login')
     search_fields = ('username', 'email', 'fullname', 'first_name', 'last_name')
     list_filter = ('is_active', 'is_staff', 'is_superuser', 'groups')
     list_per_page = 25
     fieldsets = UserAdmin.fieldsets + (('Hồ sơ Lab', {'fields': ('fullname', 'avatar', 'cover_image')}),)
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly = list(super().get_readonly_fields(request, obj))
+        if obj is not None and request.user.is_authenticated and obj.pk == request.user.pk:
+            for field in ('is_active', 'is_staff', 'is_superuser'):
+                if field not in readonly:
+                    readonly.append(field)
+        return tuple(readonly)
+
+    def save_model(self, request, obj, form, change):
+        if change and request.user.is_authenticated and obj.pk == request.user.pk:
+            if not (obj.is_active and obj.is_staff and obj.is_superuser):
+                raise PermissionDenied('Không được tự khóa hoặc hạ quyền chính tài khoản của mình.')
+        super().save_model(request, obj, form, change)
 
     def has_delete_permission(self, request, obj=None):
         if obj is not None and request.user.is_authenticated and obj.pk == request.user.pk:

@@ -139,3 +139,48 @@ class AdminAccessTests(TestCase):
         self.assertEqual(bulk_delete.status_code, 302)
         self.assertFalse(User.objects.filter(pk=other_bulk.pk).exists())
         self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+
+    def test_superuser_cannot_deactivate_or_demote_self_in_admin(self):
+        other = User.objects.create_user('toggle_user', 'toggle@example.test', 'test-only-password')
+        link_browser(self.client, self.owner)
+
+        own_change_url = reverse('admin:accounts_user_change', args=[self.owner.pk])
+        own_page = self.client.get(own_change_url)
+        self.assertEqual(own_page.status_code, 200)
+        for field in ('is_active', 'is_staff', 'is_superuser'):
+            self.assertNotContains(own_page, f'name="{field}"')
+
+        post_res = self.client.post(own_change_url, {
+            'username': self.owner.username,
+            'email': self.owner.email,
+            'first_name': '',
+            'last_name': '',
+            'fullname': 'Updated Owner',
+            'avatar': '',
+            'cover_image': '',
+            'date_joined_0': self.owner.date_joined.strftime('%Y-%m-%d'),
+            'date_joined_1': self.owner.date_joined.strftime('%H:%M:%S'),
+            'is_active': '',
+            'is_staff': '',
+            'is_superuser': '',
+        })
+        self.assertEqual(post_res.status_code, 302)
+        self.owner.refresh_from_db()
+        self.assertTrue(self.owner.is_active)
+        self.assertTrue(self.owner.is_staff)
+        self.assertTrue(self.owner.is_superuser)
+        self.assertEqual(self.owner.fullname, 'Updated Owner')
+
+        user_admin = admin.site._registry[User]
+        req = RequestFactory().post(own_change_url)
+        req.user = self.owner
+        demoted = User.objects.get(pk=self.owner.pk)
+        demoted.is_superuser = False
+        with self.assertRaises(PermissionDenied):
+            user_admin.save_model(req, demoted, form=None, change=True)
+
+        other_change_url = reverse('admin:accounts_user_change', args=[other.pk])
+        other_page = self.client.get(other_change_url)
+        self.assertEqual(other_page.status_code, 200)
+        for field in ('is_active', 'is_staff', 'is_superuser'):
+            self.assertContains(other_page, f'name="{field}"')

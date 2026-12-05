@@ -61,9 +61,10 @@
         tr.appendChild(HttpLab.createEl('td', { text: user.fullname || '—' }));
 
         const roleTd = document.createElement('td');
+        const isSuperAdmin = Boolean(user.is_staff && user.is_superuser);
         roleTd.appendChild(HttpLab.createEl('span', {
           className: user.is_staff ? 'badge badge-4xx' : 'badge badge-2xx',
-          text: user.is_staff ? 'Admin' : 'User',
+          text: isSuperAdmin ? 'Super Admin' : (user.is_staff ? 'Admin' : 'User'),
         }));
         tr.appendChild(roleTd);
 
@@ -75,14 +76,19 @@
         tr.appendChild(activeTd);
 
         const actionTd = document.createElement('td');
+        const isProtected = Boolean(user.is_staff || user.is_superuser);
         const delBtn = HttpLab.createEl('button', {
-          className: 'btn btn-danger btn-sm',
-          text: 'Xóa',
-          attrs: { type: 'button' },
+          className: isProtected ? 'btn btn-secondary btn-sm' : 'btn btn-danger btn-sm',
+          text: isProtected ? 'Bảo vệ' : 'Xóa',
+          attrs: isProtected
+            ? { type: 'button', disabled: 'disabled', title: 'Tài khoản quản trị được bảo vệ, không thể xóa qua API này.' }
+            : { type: 'button' },
         });
-        delBtn.addEventListener('click', function () {
-          deleteUserById(user.id, user.username);
-        });
+        if (!isProtected) {
+          delBtn.addEventListener('click', function () {
+            deleteUserById(user.id, user.username);
+          });
+        }
         actionTd.appendChild(delBtn);
         tr.appendChild(actionTd);
 

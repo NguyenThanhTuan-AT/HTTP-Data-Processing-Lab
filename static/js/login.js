@@ -118,10 +118,10 @@
     });
 
     clearBtn.addEventListener('click', function () {
-      HttpLab.logout();
+      HttpLab.clearSession();
       renderTokenStatus();
       HttpLab.showAlert(tokenAlert, 'info', 'Đã xóa JWT khỏi trình duyệt.');
-      responseBox.textContent = 'Đã đăng xuất ở client.';
+      responseBox.textContent = 'Đã xóa token cục bộ khỏi trình duyệt.';
     });
   });
 })();

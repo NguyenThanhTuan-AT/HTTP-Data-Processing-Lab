@@ -34,7 +34,9 @@
       HttpLab.setCachedUser(user);
       renderAvatar(user);
       document.getElementById('profile-display-name').textContent = user.fullname || user.username;
-      document.getElementById('profile-display-role').textContent = user.is_staff ? 'Quản trị viên (Admin)' : 'Người dùng thường (User)';
+      document.getElementById('profile-display-role').textContent = (user.is_staff && user.is_superuser)
+        ? 'Quản trị tối cao (Super Admin)'
+        : (user.is_staff ? 'Quản trị viên (Admin)' : 'Người dùng thường (User)');
       document.getElementById('prof-id').value = user.id;
       document.getElementById('prof-username').value = user.username;
       document.getElementById('prof-active').textContent = user.is_active ? 'Đang hoạt động' : 'Bị khóa';

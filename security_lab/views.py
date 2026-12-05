@@ -90,7 +90,9 @@ def lab_render(request):
             user = None
     if not user or not user.is_active or not user.is_staff:
         from django.http import HttpResponseForbidden
-        return HttpResponseForbidden('Không có quyền truy cập.')
+        response = HttpResponseForbidden('Không có quyền truy cập.')
+        response['Cache-Control'] = 'no-store'
+        return response
     ensure_seed_entries()
     mode = request.GET.get('mode', 'safe').strip().lower()
     confirm = request.GET.get('confirm', '').strip().lower()
@@ -101,12 +103,14 @@ def lab_render(request):
 
     if mode == 'unsafe':
         if confirm != 'local' or not _is_local_request(request):
-            return render(
+            response = render(
                 request,
                 'security_lab/render_blocked.html',
                 {'reason': 'Chế độ mô phỏng lỗ hổng chỉ được phép chạy cục bộ (127.0.0.1/localhost) khi có xác nhận tường minh.'},
                 status=403,
             )
+            response['Cache-Control'] = 'no-store'
+            return response
         response = render(request, 'security_lab/render_unsafe.html', {'entries': entries, 'theme': theme})
         response['Content-Security-Policy'] = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
         response['Cache-Control'] = 'no-store'
@@ -114,6 +118,7 @@ def lab_render(request):
         return response
 
     response = render(request, 'security_lab/render_safe.html', {'entries': entries, 'theme': theme})
+    response['Cache-Control'] = 'no-store'
     response['X-XSS-Lab-Mode'] = 'patched-escaped'
     response['Content-Security-Policy'] = "default-src 'self'; script-src 'none'; object-src 'none'"
     return response

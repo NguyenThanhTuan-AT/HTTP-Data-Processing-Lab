@@ -100,5 +100,19 @@ function tab() {
   await adminListeners.focus();
   assert.equal(adminWindow.location.redirect, '/login/?next=%2Fadmin%2F',
     'open admin tab follows server logout on focus');
+  user = {id: 3, username: 'admin-tab', is_active: true, is_staff: true, is_superuser: true};
+  const adminSwitchListeners = {};
+  const adminSwitchWindow = {location: {replace(path) {this.redirect = path;}},
+    addEventListener: (name, callback) => {adminSwitchListeners[name] = callback;}, setInterval() {}};
+  vm.runInNewContext(fs.readFileSync('static/js/admin-session.js', 'utf8'), {
+    document: {currentScript: {dataset: {browserVersion: String(version), userId: '3'}}},
+    window: adminSwitchWindow, fetch: fetchMock, localStorage: b.window.localStorage,
+  });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(adminSwitchWindow.location.redirect, undefined);
+  user = {id: 4, username: 'regular-user', is_active: true, is_staff: false, is_superuser: false}; version++;
+  await adminSwitchListeners.focus();
+  assert.equal(adminSwitchWindow.location.redirect, '/profile/',
+    'open admin tab redirects to /profile/ when switched to non-superuser');
   console.log('PASS: untrusted cache, refresh concurrency, server authority, admin logout across tabs, explicit exchange, refresh failure revocation');
 })().catch(error => {console.error(error); process.exitCode = 1;});
