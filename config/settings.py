@@ -20,17 +20,22 @@ INSTALLED_APPS = [
     'accounts', 'authentication', 'monitoring', 'security_lab', 'webui',
 ]
 MIDDLEWARE = [
+    'authentication.admin_access.SecureBrowserCookiesMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'authentication.admin_access.BrowserAdminMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'monitoring.middleware.HttpLogMiddleware',
 ]
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Strict'
+CSRF_COOKIE_SAMESITE = 'Strict'
 SECURE_REFERRER_POLICY = 'same-origin'
 ROOT_URLCONF = 'config.urls'
 TEMPLATES = [{

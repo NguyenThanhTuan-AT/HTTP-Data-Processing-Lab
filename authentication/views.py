@@ -25,7 +25,11 @@ class LogoutView(APIView):
         serializer.is_valid(raise_exception=True)
         try:
             token = RefreshToken(serializer.validated_data['refresh'])
+            if str(token['user_id']) != str(request.user.pk):
+                return Response({'detail': 'Token owner mismatch.'}, status=403)
             token.blacklist()
+            from .browser import revoke_token_sessions
+            revoke_token_sessions(serializer.validated_data['refresh'])
         except TokenError:
             return Response(
                 {'detail': 'Refresh token không hợp lệ hoặc đã bị thu hồi.'},

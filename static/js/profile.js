@@ -20,6 +20,8 @@
           className: 'avatar-img',
           attrs: { src: user.avatar, alt: 'Ảnh đại diện người dùng' },
         });
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = function () { HttpLab.clearNode(avatarHolder); avatarHolder.appendChild(HttpLab.createEl('div', {className: 'avatar-fallback', text: (user.username || '?').charAt(0)})); };
         avatarHolder.appendChild(img);
       } else {
         const initial = (user.fullname || user.username || '?').trim().charAt(0).toUpperCase();

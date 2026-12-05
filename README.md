@@ -44,7 +44,19 @@ Sao chép `.env.example` thành `.env` (tệp `.env` đã nằm trong `.gitignor
 .\scripts\run_local.ps1
 ```
 
-Mở `http://127.0.0.1:8000/` trên trình duyệt; `/admin/` dùng tài khoản quản trị vừa tạo. Khóa cục bộ tự tạo trong `.local-secret` và không commit lên Git.
+Mở `http://127.0.0.1:8000/` trên trình duyệt. Đăng nhập tại `/login/`; chỉ tài khoản active + staff + superuser mới được vào `/admin/` mà không nhập lại mật khẩu. `/admin/login/` không có luồng đăng nhập độc lập. Khóa cục bộ tự tạo trong `.local-secret` và không commit lên Git.
+
+### Nâng cấp phiên SSO
+
+Trước khi chạy phiên bản SSO, cần áp dụng migration `authentication/0001_initial` bằng `manage.py migrate` trong môi trường triển khai được cho phép. Migration chỉ thêm bảng trạng thái phiên `BrowserIdentity`, không tạo tài khoản hay tự cấp quyền. Phiên cookie từ phiên bản trước không được kế thừa; người dùng đăng nhập lại tại ứng dụng.
+
+Server quản lý danh tính, phiên bản, refresh token và liên kết Django session. Đổi tài khoản/đăng xuất xoay cookie bí mật, thu hồi refresh token cũ và xóa session Admin cũ; yêu cầu ghi có phiên bản cũ bị từ chối. Admin kiểm tra danh tính, hạn token, trạng thái và quyền mỗi request, đồng thời tuần tự hóa thao tác với đổi tài khoản/đăng xuất. Mất quyền, inactive hoặc đổi mật khẩu buộc đăng nhập lại. API Bearer/Postman vẫn độc lập; Admin không nhận Bearer token.
+
+Cookie xác thực là HttpOnly, SameSite=Strict, Secure trên HTTPS trực tiếp. Nếu đặt sau reverse proxy HTTPS, phải cấu hình nguồn proxy tin cậy để Django nhận biết HTTPS; không tin header chuyển tiếp từ nguồn bất kỳ. POST/DELETE cầu nối và POST Admin yêu cầu CSRF; `next` chỉ nhận các đường dẫn nội bộ trong allowlist.
+
+Các tab kiểm tra server khi focus/pageshow và mỗi 10 giây, kết hợp BroadcastChannel/storage. Kiểm tra quyền server có hiệu lực ngay ở request tiếp theo; giao diện tab nền có thể chậm hơn do trình duyệt hạn chế timer. Không bổ sung bước xác nhận mật khẩu riêng cho thay đổi quyền trong Admin ở đợt này; chính sách step-up cho thao tác nhạy cảm cần thiết kế thêm nếu triển khai ngoài phạm vi lab.
+
+Kiểm thử không dùng dữ liệu thật: `manage.py test --noinput`, `node scripts/test_auth_ui.cjs`. Django tạo và hủy DB test riêng.
 
 ## Tài liệu
 
