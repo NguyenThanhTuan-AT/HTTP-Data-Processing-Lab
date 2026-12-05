@@ -48,30 +48,110 @@
     renderSessionPill();
   }
 
-  function getCachedUser() {
-    const raw = global.localStorage.getItem(STORAGE_KEYS.user);
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw);
-    } catch (_) {
-      return null;
-    }
+  let verifiedUser = null;
+  let authResolved = false;
+  let refreshFlight = null;
+  let verifyFlight = null;
+  let browserVersion = null;
+  let authEpoch = 0;
+  const channel = global.BroadcastChannel ? new BroadcastChannel('http-lab-auth') : null;
+  function getCachedUser() { return verifiedUser; }
+  function setCachedUser(user) { verifySession(); }
+  function csrf() {
+    const entry = document.cookie.split('; ').find(x => x.startsWith('csrftoken='));
+    return entry ? decodeURIComponent(entry.split('=')[1]) : '';
   }
-
-  function setCachedUser(user) {
-    if (user && typeof user === 'object') {
-      global.localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
-    } else {
-      global.localStorage.removeItem(STORAGE_KEYS.user);
-    }
-    renderSessionPill();
+  async function bridge(method, refresh, version) {
+    return fetch('/api/browser-session/', {
+      method: method, headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf(),
+        Authorization: 'Bearer ' + getTokens().access},
+      body: JSON.stringify({refresh: refresh, version: version,
+        next: new URL(global.location.href || global.location.origin).searchParams.get('next')})
+    });
   }
-
   function clearSession() {
-    global.localStorage.removeItem(STORAGE_KEYS.access);
-    global.localStorage.removeItem(STORAGE_KEYS.refresh);
-    global.localStorage.removeItem(STORAGE_KEYS.user);
+    const changed = !!(verifiedUser || getTokens().access || getTokens().refresh);
+    authEpoch++;
+    verifiedUser = null; authResolved = true;
+    Object.keys(STORAGE_KEYS).filter(k => k !== 'theme').forEach(k => global.localStorage.removeItem(STORAGE_KEYS[k]));
     renderSessionPill();
+    if (channel && changed) channel.postMessage('changed');
+  }
+  async function logout() {
+    // Cookie authenticates revocation even when the access JWT has expired.
+    try {
+      const response = await bridge('DELETE', undefined, browserVersion);
+      if (!response.ok) throw new Error('Không thể đăng xuất. Vui lòng thử lại.');
+      clearSession();
+      global.location.assign('/login/');
+    } catch (error) { global.alert(error.message); }
+  }
+  function redirectForUser(user) {
+    const path = global.location.pathname;
+    if (!user && ['/profile/', '/inspector/', '/users/', '/dashboard/', '/security-lab/'].includes(path)) {
+      global.location.replace('/login/');
+    } else if (user && !user.is_staff && ['/users/', '/dashboard/', '/security-lab/'].includes(path)) {
+      global.location.replace('/profile/');
+    }
+  }
+  async function verifySession() {
+    if (verifyFlight) return verifyFlight;
+    verifyFlight = (async function () {
+      const epoch = authEpoch;
+      verifiedUser = null; authResolved = false; renderSessionPill();
+      try {
+        const authorityResponse = await fetch('/api/browser-session/', {cache: 'no-store'});
+        if (!authorityResponse.ok) return;
+        const authority = await authorityResponse.json();
+        if (epoch !== authEpoch) return;
+        browserVersion = authority.version;
+        if (!authority.user) {
+          clearSession(); redirectForUser(null); return;
+        }
+        const snapshot = getTokens();
+        if (!snapshot.access && !snapshot.refresh) {
+          verifiedUser = authority.user; authResolved = true; renderSessionPill(); return;
+        }
+        let response = await apiRequest('/api/update-profile/');
+        if (epoch !== authEpoch) return;
+        if (!response.ok) { if (response.status === 401) { clearSession(); redirectForUser(null); } return; }
+        if (getTokens().refresh !== snapshot.refresh) return;
+        if (String(response.data.id) !== String(authority.user.id)) {
+          clearSession(); return;
+        }
+        verifiedUser = authority.user;
+        authResolved = true;
+        renderSessionPill();
+        redirectForUser(verifiedUser);
+        if (['/login/', '/register/'].includes(global.location.pathname)) global.location.replace('/profile/');
+      } catch (_) { verifiedUser = null; renderSessionPill(); }
+    })().finally(() => { verifyFlight = null; });
+    return verifyFlight;
+  }
+
+  async function establishBrowserSession(access, refresh) {
+    authEpoch++;
+    const work = async function () {
+      const initial = await fetch('/api/browser-session/', {cache: 'no-store'});
+      if (!initial.ok) throw new Error('Không thể kiểm tra phiên.');
+      const state = await initial.json();
+      // Pass the explicit login pair; polling never establishes or changes identity.
+      const response = await fetch('/api/browser-session/', {
+        method: 'POST', headers: {'Content-Type': 'application/json',
+          'X-CSRFToken': csrf(), Authorization: 'Bearer ' + access},
+        body: JSON.stringify({refresh: refresh, version: state.version,
+          next: new URL(global.location.href || global.location.origin).searchParams.get('next')})
+      });
+      if (!response.ok) throw new Error('Phiên đã thay đổi hoặc đăng nhập không hợp lệ. Vui lòng thử lại.');
+      const linked = await response.json();
+      authEpoch++;
+      browserVersion = linked.version;
+      setTokens(access, refresh);
+      verifiedUser = linked.user; authResolved = true; renderSessionPill();
+      if (channel) channel.postMessage('changed');
+      global.location.replace(linked.next);
+    };
+    return global.navigator.locks ? global.navigator.locks.request('http-lab-login', work) : work();
   }
 
   function clearNode(node) {
@@ -165,24 +245,25 @@
   }
 
   async function tryRefreshAccessToken() {
-    const tokens = getTokens();
-    if (!tokens.refresh) return false;
-    try {
-      const response = await fetch('/api/token/refresh/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ refresh: tokens.refresh }),
-      });
-      if (!response.ok) return false;
-      const payload = await response.json();
-      if (payload && payload.access) {
-        setTokens(payload.access, tokens.refresh);
+    if (refreshFlight) return refreshFlight;
+    const work = async function () {
+      const tokens = getTokens();
+      if (!tokens.refresh) return false;
+      try {
+        const response = await fetch('/api/token/refresh/', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({refresh: tokens.refresh})
+        });
+        if (!response.ok) return false;
+        const payload = await response.json();
+        if (getTokens().refresh !== tokens.refresh) return false;
+        setTokens(payload.access, payload.refresh || tokens.refresh);
         return true;
-      }
-      return false;
-    } catch (_) {
-      return false;
-    }
+      } catch (_) { return false; }
+    };
+    refreshFlight = (global.navigator.locks ? global.navigator.locks.request('http-lab-refresh', work) : work())
+      .finally(() => { refreshFlight = null; });
+    return refreshFlight;
   }
 
   async function apiRequest(path, options) {
@@ -190,6 +271,7 @@
     const method = (opts.method || 'GET').toUpperCase();
     const useAuth = opts.auth !== false;
     const autoRefresh = opts.autoRefresh !== false;
+    const requestRefresh = getTokens().refresh;
     const headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
 
     if (opts.rawBody !== undefined) {
@@ -218,9 +300,9 @@
     let response = await fetch(path, fetchOptions);
     let durationMs = Math.max(0, global.performance.now() - started);
 
-    if (response.status === 401 && useAuth && autoRefresh && opts.customToken === undefined) {
+    if (response.status === 401 && useAuth && autoRefresh && opts.customToken === undefined && getTokens().refresh === requestRefresh) {
       const refreshed = await tryRefreshAccessToken();
-      if (refreshed) {
+      if (refreshed && getTokens().refresh === requestRefresh) {
         headers.Authorization = 'Bearer ' + getTokens().access;
         const retryStarted = global.performance.now();
         response = await fetch(path, fetchOptions);
@@ -228,6 +310,11 @@
       }
     }
 
+    if (response.status === 401 && useAuth && autoRefresh && opts.customToken === undefined && getTokens().refresh === requestRefresh) {
+      // A stale tab cannot revoke a newer authority: DELETE compares its version.
+      await bridge('DELETE', undefined, browserVersion);
+      if (getTokens().refresh === requestRefresh) clearSession();
+    }
     const rawText = await response.text();
     let parsedJson = null;
     if (rawText) {
@@ -283,21 +370,25 @@
     const logoutBtn = document.getElementById('nav-logout-btn');
     if (!dot || !label || !logoutBtn) return;
 
-    const tokens = getTokens();
-    const user = getCachedUser();
-    if (tokens.access) {
-      dot.classList.add('online');
-      if (user && user.username) {
-        const roleTag = user.is_staff ? ' [Admin]' : ' [User]';
-        label.textContent = user.username + roleTag;
-      } else {
-        label.textContent = 'Đã có JWT';
+    const user = verifiedUser;
+    document.querySelectorAll('[data-auth-nav]').forEach(function (node) {
+      const kind = node.dataset.authNav;
+      node.hidden = !authResolved || (kind === 'guest' ? !!user : kind === 'staff' ? !(user && user.is_staff) :
+        kind === 'super' ? !(user && user.is_staff && user.is_superuser) : !user);
+    });
+    dot.classList.toggle('online', !!user);
+    label.textContent = user ? user.username + ' [' + (user.is_staff && user.is_superuser ? 'Super Admin' : user.is_staff ? 'Admin' : 'User') + ']' : 'Chưa đăng nhập';
+    logoutBtn.classList.toggle('hidden', !user);
+    let avatar = document.getElementById('nav-avatar');
+    if (!avatar) { avatar = createEl('span', {attrs: {id: 'nav-avatar'}}); label.before(avatar); }
+    clearNode(avatar);
+    if (user) {
+      const fallback = () => { clearNode(avatar); avatar.textContent = (user.username || '?').charAt(0).toUpperCase(); };
+      fallback();
+      if (isSafeHttpUrl(user.avatar)) {
+        const img = createEl('img', {attrs: {src: user.avatar, alt: '', width: '28', height: '28', referrerpolicy: 'no-referrer'}});
+        img.onerror = fallback; clearNode(avatar); avatar.appendChild(img);
       }
-      logoutBtn.classList.remove('hidden');
-    } else {
-      dot.classList.remove('online');
-      label.textContent = 'Chưa đăng nhập';
-      logoutBtn.classList.add('hidden');
     }
   }
 
@@ -320,27 +411,17 @@
       }
     }
 
-    renderSessionPill();
+    verifySession();
+    global.addEventListener('storage', function (event) {
+      if ([STORAGE_KEYS.access, STORAGE_KEYS.refresh].includes(event.key)) verifySession();
+    });
+    if (channel) channel.onmessage = () => verifySession();
+    global.addEventListener('focus', () => verifySession());
+    global.setInterval(() => verifySession(), 10000);
+    global.addEventListener('pageshow', () => verifySession());
     const logoutBtn = document.getElementById('nav-logout-btn');
     if (logoutBtn) {
-      logoutBtn.addEventListener('click', async function () {
-        const tokens = getTokens();
-        if (tokens.access && tokens.refresh) {
-          try {
-            await apiRequest('/api/logout/', {
-              method: 'POST',
-              autoRefresh: false,
-              body: { refresh: tokens.refresh },
-            });
-          } catch (_) {
-            // Proceed to clear local session even if server revoke fails.
-          }
-        }
-        clearSession();
-        if (typeof global.onHttpLabLogout === 'function') {
-          global.onHttpLabLogout();
-        }
-      });
+      logoutBtn.addEventListener('click', logout);
     }
   }
 
@@ -365,5 +446,8 @@
     apiRequest: apiRequest,
     decodeJwtExpiry: decodeJwtExpiry,
     renderSessionPill: renderSessionPill,
+    verifySession: verifySession,
+    establishBrowserSession: establishBrowserSession,
+    logout: logout,
   };
 })(window);

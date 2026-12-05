@@ -47,7 +47,7 @@
         });
 
         if (res.status === 200 && res.data && res.data.access) {
-          HttpLab.setTokens(res.data.access, res.data.refresh || '');
+          await HttpLab.establishBrowserSession(res.data.access, res.data.refresh || '');
           const profileRes = await HttpLab.apiRequest('/api/update-profile/', {
             method: 'GET',
             autoRefresh: false,
@@ -118,7 +118,7 @@
     });
 
     clearBtn.addEventListener('click', function () {
-      HttpLab.clearSession();
+      HttpLab.logout();
       renderTokenStatus();
       HttpLab.showAlert(tokenAlert, 'info', 'Đã xóa JWT khỏi trình duyệt.');
       responseBox.textContent = 'Đã đăng xuất ở client.';
