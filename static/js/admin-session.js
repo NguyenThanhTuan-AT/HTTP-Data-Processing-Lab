@@ -21,7 +21,8 @@
             .forEach(key => localStorage.removeItem(key));
         }
         if (channel) channel.postMessage('changed');
-        window.location.replace(state.user ? '/admin/' : '/login/?next=%2Fadmin%2F');
+        const canAdmin = state.user && state.user.is_active && state.user.is_staff && state.user.is_superuser;
+        window.location.replace(canAdmin ? '/admin/' : (state.user ? '/profile/' : '/login/?next=%2Fadmin%2F'));
       }
     } catch (_) { /* Network failure does not authorize any admin action. */ }
     finally { checking = false; }
