@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.core.exceptions import PermissionDenied
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from rest_framework_simplejwt.token_blacklist.models import OutstandingToken, BlacklistedToken
 
@@ -57,3 +58,84 @@ class AdminAccessTests(TestCase):
             response.close()
         for path in ('admin/../__init__.py', 'admin/../../config/settings.py'):
             self.assertIn(self.client.get('/static/' + path).status_code, (400, 404))
+
+    def test_superuser_cannot_delete_self_in_admin(self):
+        other = User.objects.create_user('removable_user', 'removable@example.test', 'test-only-password')
+        link_browser(self.client, self.owner)
+
+        own_change = self.client.get(reverse('admin:accounts_user_change', args=[self.owner.pk]))
+        self.assertEqual(own_change.status_code, 200)
+        self.assertNotContains(own_change, reverse('admin:accounts_user_delete', args=[self.owner.pk]))
+
+        own_delete_url = reverse('admin:accounts_user_delete', args=[self.owner.pk])
+        self.assertEqual(self.client.get(own_delete_url).status_code, 403)
+        self.assertEqual(self.client.post(own_delete_url, {'post': 'yes'}).status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+
+        changelist_url = reverse('admin:accounts_user_changelist')
+        confirm_self = self.client.post(changelist_url, {
+            'action': 'delete_selected',
+            '_selected_action': [str(self.owner.pk)],
+        })
+        self.assertEqual(confirm_self.status_code, 200)
+        self.assertTrue(confirm_self.context['perms_lacking'])
+
+        bulk_self = self.client.post(changelist_url, {
+            'action': 'delete_selected',
+            '_selected_action': [str(self.owner.pk)],
+            'post': 'yes',
+        })
+        self.assertEqual(bulk_self.status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+
+        bulk_mixed = self.client.post(changelist_url, {
+            'action': 'delete_selected',
+            '_selected_action': [str(self.owner.pk), str(other.pk)],
+            'post': 'yes',
+        })
+        self.assertEqual(bulk_mixed.status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+        self.assertTrue(User.objects.filter(pk=other.pk).exists())
+
+        bulk_across = self.client.post(changelist_url, {
+            'action': 'delete_selected',
+            '_selected_action': [str(other.pk)],
+            'select_across': '1',
+            'post': 'yes',
+        })
+        self.assertEqual(bulk_across.status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+
+        user_admin = admin.site._registry[User]
+        req = RequestFactory().post(changelist_url)
+        req.user = self.owner
+        with self.assertRaises(PermissionDenied):
+            user_admin.delete_model(req, self.owner)
+        with self.assertRaises(PermissionDenied):
+            user_admin.delete_queryset(req, User.objects.filter(pk__in=[self.owner.pk, other.pk]))
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
+
+    def test_superuser_can_still_delete_other_users_in_admin(self):
+        other_single = User.objects.create_user('del_single', 'del_single@example.test', 'test-only-password')
+        other_bulk = User.objects.create_user('del_bulk', 'del_bulk@example.test', 'test-only-password')
+        link_browser(self.client, self.owner)
+
+        other_change = self.client.get(reverse('admin:accounts_user_change', args=[other_single.pk]))
+        self.assertEqual(other_change.status_code, 200)
+        self.assertContains(other_change, reverse('admin:accounts_user_delete', args=[other_single.pk]))
+
+        single_delete = self.client.post(
+            reverse('admin:accounts_user_delete', args=[other_single.pk]),
+            {'post': 'yes'},
+        )
+        self.assertEqual(single_delete.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=other_single.pk).exists())
+
+        bulk_delete = self.client.post(reverse('admin:accounts_user_changelist'), {
+            'action': 'delete_selected',
+            '_selected_action': [str(other_bulk.pk)],
+            'post': 'yes',
+        })
+        self.assertEqual(bulk_delete.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=other_bulk.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.owner.pk).exists())
