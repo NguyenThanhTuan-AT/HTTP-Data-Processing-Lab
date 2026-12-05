@@ -15,7 +15,9 @@ class HttpLogMiddleware:
         started = perf_counter()
         response = self.get_response(request)
         match = request.resolver_match
-        if request.path.startswith('/api/') and not request.path.startswith('/api/monitoring/'):
+        if (request.path.startswith('/api/')
+                and not request.path.startswith('/api/monitoring/')
+                and request.path != '/api/browser-session/'):
             try:
                 # Use route patterns only: no body, query, headers, IP, token or personal data.
                 log = HttpLog.objects.create(

@@ -6,8 +6,8 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'fullname', 'avatar', 'cover_image', 'is_staff', 'is_active']
-        read_only_fields = ['id', 'username', 'is_staff', 'is_active']
+        fields = ['id', 'username', 'email', 'fullname', 'avatar', 'cover_image', 'is_staff', 'is_superuser', 'is_active']
+        read_only_fields = ['id', 'username', 'is_staff', 'is_superuser', 'is_active']
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
