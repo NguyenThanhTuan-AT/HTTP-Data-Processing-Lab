@@ -1,20 +1,23 @@
 # API Contract
 
-Bộ khung khởi tạo v0.1.0, JSON UTF-8, trailing slash bắt buộc; base local `http://127.0.0.1:8000`. ID là integer, thời gian ISO 8601 UTC, duration_ms là số không âm.
+Phiên bản hiện tại: `v0.4.0` (nhánh `develop`), JSON UTF-8, trailing slash bắt buộc; base local `http://127.0.0.1:8000`. ID là integer, thời gian ISO 8601 UTC, `duration_ms` là số không âm.
 
-Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: access 5 phút, refresh 1 ngày; hỗ trợ thu hồi refresh token qua `POST /api/logout/` (token blacklist). `POST /api/login/` áp dụng `ScopedRateThrottle` (`login`, mặc định `30/min`) trả `429 Too Many Requests` kèm `Retry-After`. User inactive không đăng nhập được. Admin là `is_staff=true`; không có API tự nâng quyền.
+Xác thực REST API: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: access 5 phút, refresh 1 ngày; hỗ trợ thu hồi refresh token qua `POST /api/logout/` (token blacklist). `POST /api/login/` áp dụng `ScopedRateThrottle` (`login`, mặc định `30/min`) trả `429 Too Many Requests` kèm `Retry-After`. User inactive không đăng nhập và không làm mới token được. Admin là `is_staff=true`, Super Admin là `is_staff=true` và `is_superuser=true`; không có API tự nâng quyền. Phiên trình duyệt SSO giữa ứng dụng chính và Django Admin được quản lý qua `/api/browser-session/` bằng cookie HttpOnly `http_lab_browser` + CSRF + Django Session (không chấp nhận Bearer token trên `/admin/`).
 
 | Method | Endpoint | Quyền | Input | Thành công |
 |---|---|---|---|---|
 | POST | /api/user/ | Public | username, email, password; fullname tùy chọn | 201: id, username, email, fullname |
 | GET | /api/user/?page=1&search=&is_staff= | Admin | page dương, search/is_staff tùy chọn | 200: phân trang User |
 | POST | /api/login/ | Public | username, password | 200: access, refresh (429 nếu quá tần suất) |
-| POST | /api/token/refresh/ | Refresh JWT hợp lệ | refresh | 200: access (401 nếu đã blacklist) |
-| POST | /api/logout/ | User | refresh | 200: thu hồi refresh token |
+| POST | /api/token/refresh/ | Refresh JWT hợp lệ | refresh | 200: access (401 nếu đã blacklist hoặc user inactive) |
+| POST | /api/logout/ | User | refresh | 200: thu hồi refresh token và phiên trình duyệt/admin tương ứng |
+| GET | /api/browser-session/ | Public (cookie) | — | 200: `{user, version}` (cấp/đọc `BrowserIdentity` + CSRF cookie) |
+| POST | /api/browser-session/ | User (Bearer + CSRF + cookie) | refresh, version, next (tùy chọn) | 200: `{user, version, next}` (liên kết phiên trình duyệt & SSO `/admin/` nếu Super Admin) |
+| DELETE | /api/browser-session/ | Public (CSRF + cookie) | version | 200: `{detail, version}` (thu hồi phiên trình duyệt, blacklist refresh & xóa session `/admin/`) |
 | GET | /api/update-profile/ | User | — | 200: User hiện tại |
 | PUT | /api/update-profile/ | User | email bắt buộc; fullname/avatar/cover_image tùy chọn | 200: User hiện tại |
 | PATCH | /api/update-profile/ | User | một phần email/fullname/avatar/cover_image | 200: User hiện tại |
-| DELETE | /api/user/{id}/ | Admin | id user thường | 204: không body |
+| DELETE | /api/user/{id}/ | Admin | id user thường | 204: không body (403 nếu tự xóa chính mình hoặc xóa admin/superuser) |
 | GET | /api/monitoring/logs/?page=1&method=&status_code=&route= | Admin | page, bộ lọc tùy chọn | 200: phân trang HttpLog |
 | GET | /api/monitoring/logs/export/ | Admin | bộ lọc method/status_code/route tùy chọn | 200: `text/csv` (Content-Disposition) |
 | GET | /api/monitoring/stats/ | Admin | — | 200: thống kê |
@@ -22,28 +25,34 @@ Xác thực: `Authorization: Bearer <access>`. JWT mặc định SimpleJWT: acce
 | GET | /lab/ | Admin | — | 200: trạng thái Security Lab |
 | GET/POST | /lab/entries/ | Admin | author_alias, content | 200/201: danh sách hoặc tạo bản ghi giả |
 | POST | /lab/reset/ | Admin | — | 200: khôi phục dữ liệu mẫu |
-| GET | /lab/render/ | Local | mode=safe (mặc định) hoặc mode=unsafe&confirm=local | 200 HTML; 403 nếu gọi unsafe từ ngoài loopback |
+| GET | /lab/render/ | Admin (Session/Bearer) + Local | mode=safe (mặc định) hoặc mode=unsafe&confirm=local; theme=light\|dark | 200 HTML (`Cache-Control: no-store`); 403 nếu chưa xác thực admin hoặc gọi unsafe từ ngoài loopback |
 
-User response: `{id, username, email, fullname, avatar, cover_image, is_staff, is_active}`. Không trả password. Profile không cho sửa username/is_staff/is_active/id; DRF bỏ qua read-only và trường lạ, không dùng chúng để đổi quyền. Email unique theo giá trị SQLite (không cam kết unique không phân biệt hoa/thường). Username theo validator mặc định Django; fullname ≤100, URL ≤200 ký tự. Password tối thiểu 8 ký tự, qua validator Django, chỉ lưu hash.
+User response: `{id, username, email, fullname, avatar, cover_image, is_staff, is_superuser, is_active}`. Không trả password. Profile không cho sửa `id`, `username`, `is_staff`, `is_superuser`, `is_active`; DRF bỏ qua read-only và trường lạ, không dùng chúng để đổi quyền. Email unique theo giá trị SQLite (không cam kết unique không phân biệt hoa/thường). Username theo validator mặc định Django; fullname ≤100, URL ≤200 ký tự. Password tối thiểu 8 ký tự, qua validator Django, chỉ lưu hash.
 
-Phân trang: `{count: 1, next: null, previous: null, results: [...]}`; 20 dòng/trang. HttpLog: `{id, created_at, method, route, status_code, duration_ms}`. route là pattern URL, không phải URL thô/query. Monitoring tự loại request `/api/monitoring/` khỏi log và áp dụng retention mặc định giữ tối đa 5000 bản ghi / 30 ngày (tự động cắt gọn mỗi 200 request, hoặc chạy thủ công qua `/api/monitoring/prune/` và `manage.py prune_http_logs`).
+Phân trang: `{count: 1, next: null, previous: null, results: [...]}`; 20 dòng/trang. HttpLog: `{id, created_at, method, route, status_code, duration_ms}`. `route` là pattern URL, không phải URL thô/query. Monitoring tự loại request `/api/monitoring/` và `/api/browser-session/` khỏi log và áp dụng retention mặc định giữ tối đa 5000 bản ghi / 30 ngày (tự động cắt gọn mỗi 200 request, hoặc chạy thủ công qua `/api/monitoring/prune/` và `manage.py prune_http_logs`).
 
 Stats ví dụ hình dạng, không phải số liệu đã đo: `{count: 2, average_duration_ms: 4.5, by_method: [{method: 'GET', count: 2}], by_status: [{status_code: 200, count: 2}]}`. Khi rỗng: count=0, average=0, hai mảng rỗng.
 
 ## Lỗi
 
 - 400: JSON sai hoặc validation; dạng `{field: [message]}` hoặc `{detail: message}`. Password validator có thể trả `non_field_errors`. Không phụ thuộc chuỗi thông báo dịch.
-- 401: thiếu/sai/hết hạn JWT, login sai, refresh sai. Dạng `{detail: message}`; JWT có thể thêm code/messages.
-- 403: user không có quyền admin; admin xóa admin/superuser.
+- 401: thiếu/sai/hết hạn JWT, login sai, refresh sai hoặc sai chủ sở hữu token khi trao đổi phiên. Dạng `{detail: message}`; JWT có thể thêm code/messages.
+- 403: user không có quyền admin; non-superuser truy cập `/admin/`; gửi Bearer token vào `/admin/`; admin tự xóa chính mình hoặc xóa admin/superuser; thiếu/sai CSRF cho endpoint dùng cookie; gọi `/lab/render/?mode=unsafe` từ ngoài loopback.
 - 404: id không tồn tại, trang không tồn tại; route ngoài API có thể trả HTML 404 mặc định Django.
-- 405: method không hỗ trợ (sau kiểm tra auth/permission).
-- 500: lỗi ngoài dự kiến, không phải thành công.
+- 405: method không hỗ trợ (sau kiểm tra auth/permission; vd `POST /admin/login/`, `GET /admin/logout/`).
+- 409: xung đột phiên bản phiên trình duyệt (`version` cũ hoặc thiếu `version` khi gọi `POST/DELETE /api/browser-session/`).
 - 429: vượt giới hạn tần suất `POST /api/login/` (`ScopedRateThrottle`, kèm header `Retry-After`).
-- HTTP headers bổ sung: `GZipMiddleware` (`Content-Encoding: gzip` khi client gửi `Accept-Encoding: gzip`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
+- 500: lỗi ngoài dự kiến, không phải thành công.
+- 503: SSO chưa sẵn sàng do chưa chạy migration cho ứng dụng `authentication`.
+- HTTP headers bổ sung: `GZipMiddleware` (`Content-Encoding: gzip` khi client gửi `Accept-Encoding: gzip`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Cache-Control: no-store` trên các trang/endpoint nhạy cảm có xác thực.
 
 ## Ma trận quyền và tích hợp
 
-Khách: đăng ký/login/refresh bằng refresh token hợp lệ. User: hồ sơ cá nhân; mục tiêu Inspector chỉ API nội bộ phù hợp quyền của chính user. Admin: list/delete user thường, logs/stats, lab. Backend luôn kiểm tra quyền. Inspector và Dashboard UI chưa triển khai, không coi API sẵn có là đã hoàn thành UI.
+- **Guest:** xem Bảng API (`/`), Cài đặt giao diện (`/settings/`), đăng ký, đăng nhập và làm mới token bằng refresh token hợp lệ.
+- **User:** truy cập Hồ sơ cá nhân (`/profile/`) và HTTP Inspector (`/inspector/`, allowlist nội bộ theo đúng quyền tài khoản).
+- **Admin (`is_staff=true`):** toàn bộ quyền User + Dashboard Monitoring (`/dashboard/`), Quản lý người dùng (`/users/`, xóa user thường), Security Lab (`/security-lab/`, `/lab/*`).
+- **Super Admin (`is_staff=true` & `is_superuser=true`):** toàn bộ quyền Admin + Django Admin (`/admin/`) qua SSO thống nhất; trong Django Admin không được tự xóa, tự khóa (`is_active`) hoặc tự hạ quyền (`is_staff`, `is_superuser`) chính mình và không được sửa/xóa bản ghi `HttpLog`.
+- Backend luôn kiểm tra quyền độc lập, không phụ thuộc việc ẩn/hiện trên giao diện.
 
 Nếu thêm trường/endpoint, đổi kiểu/schema/status/quyền: cập nhật tài liệu này + test liên quan + review owner trước merge.
 
