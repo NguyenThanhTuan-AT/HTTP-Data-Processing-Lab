@@ -12,3 +12,6 @@ class LabEntry(models.Model):
 
     def __str__(self):
         return f'{self.author_alias}: {self.content[:40]}'
+
+
+from .practice_models import PracticeData, PracticeEvent  # noqa: E402,F401

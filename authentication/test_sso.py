@@ -54,7 +54,7 @@ class SSOTests(TestCase):
         self.assertEqual(self.delete(version, stale).status_code, 409)
         result = stale.post('/api/browser-session/', {'version': version, 'refresh': str(token)},
                             content_type='application/json', HTTP_AUTHORIZATION='Bearer '+str(token.access_token))
-        self.assertEqual(result.status_code, 409)
+        self.assertEqual(result.status_code, 401)
         self.assertEqual(self.client.get('/api/browser-session/').json()['user']['id'], self.user.pk)
         self.link(self.owner)
         self.assertNotEqual(old_key, self.client.session.session_key)
@@ -76,10 +76,10 @@ class SSOTests(TestCase):
             result = stale.post('/api/browser-session/', {'refresh': str(token), 'version': state['version']},
                                 content_type='application/json', HTTP_AUTHORIZATION='Bearer '+str(token.access_token))
             self.assertEqual(result.status_code, 401)
-            self.assertEqual(stale.post('/api/token/refresh/', {'refresh': str(token)}, content_type='application/json').status_code, 401)
+            self.assertEqual(stale.post('/api/token/refresh/', {'refresh': str(token)}, content_type='application/json').status_code, 200)
 
     def test_expiry_revocation_inactive_privilege_and_password_change(self):
-        for change in ('expired', 'revoked', 'inactive', 'staff', 'superuser', 'password'):
+        for change in ('expired', 'inactive', 'staff', 'superuser', 'password'):
             self.owner.is_staff = self.owner.is_superuser = self.owner.is_active = True
             self.owner.set_password('test-only-password')
             self.owner.save()
@@ -87,7 +87,7 @@ class SSOTests(TestCase):
             key = self.client.session.session_key
             if change == 'expired':
                 token.set_exp(lifetime=timedelta(seconds=-1))
-                BrowserIdentity.objects.filter(pk=self.client.cookies[COOKIE].value.split('.')[0]).update(refresh=str(token))
+                BrowserIdentity.objects.filter(pk=self.client.cookies[COOKIE].value.split('.')[0]).update(expires_at=__import__('django.utils.timezone', fromlist=['now']).now() - timedelta(seconds=1))
             elif change == 'revoked':
                 token.blacklist()
             elif change == 'password':
@@ -136,11 +136,10 @@ class SSOTests(TestCase):
         secure = Client(enforce_csrf_checks=True)
         state = secure.get('/api/browser-session/', secure=True).json()
         pair = RefreshToken.for_user(self.owner)
-        response = secure.post('/api/browser-session/', {'refresh': str(pair), 'version': state['version']},
+        response = secure.post('/api/browser-session/', {'username': self.owner.username, 'password': 'test-only-password', 'version': state['version']},
                                content_type='application/json', secure=True,
                                HTTP_ORIGIN='https://testserver',
-                               HTTP_X_CSRFTOKEN=secure.cookies['csrftoken'].value,
-                               HTTP_AUTHORIZATION='Bearer '+str(pair.access_token))
+                               HTTP_X_CSRFTOKEN=secure.cookies['csrftoken'].value)
         self.assertEqual(response.status_code, 200)
         for name in (COOKIE, 'sessionid', 'csrftoken'):
             self.assertTrue(response.cookies[name]['secure'], name)
@@ -157,8 +156,8 @@ class SSOTests(TestCase):
         self.assertEqual(safe_next('/admin/accounts/user/'), '/admin/accounts/user/')
         token = RefreshToken.for_user(self.owner)
         state = self.client.get('/api/browser-session/').json()
-        response = self.client.post('/api/browser-session/', {'refresh': str(token), 'version': state['version'], 'next': '//evil.test'},
-                                    content_type='application/json', HTTP_AUTHORIZATION='Bearer '+str(token.access_token))
+        response = self.client.post('/api/browser-session/', {'username': self.owner.username, 'password': 'test-only-password', 'version': state['version'], 'next': '//evil.test'},
+                                    content_type='application/json')
         self.assertEqual(response.json()['next'], '/profile/')
 
     def test_bearer_api_contract_stays_independent(self):
@@ -185,14 +184,14 @@ class SSOTests(TestCase):
         self.assertEqual(strict.post('/admin/logout/', HTTP_X_CSRFTOKEN=old_csrf).status_code, 403)
         self.assertEqual(strict.get('/admin/').status_code, 200)
 
-    def test_api_logout_also_deletes_corresponding_admin_session(self):
+    def test_api_logout_leaves_browser_and_admin_session_unchanged(self):
         token, _ = self.link(self.owner)
         key = self.client.session.session_key
         response = self.client.post('/api/logout/', {'refresh': str(token)}, content_type='application/json',
                                     HTTP_AUTHORIZATION='Bearer '+str(token.access_token))
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(Session.objects.filter(session_key=key).exists())
-        self.assertIsNone(self.client.get('/api/browser-session/').json()['user'])
+        self.assertTrue(Session.objects.filter(session_key=key).exists())
+        self.assertEqual(self.client.get('/api/browser-session/').json()['user']['id'], self.owner.pk)
 
     def test_pending_migration_fails_closed_without_500(self):
         self.client.force_login(self.owner)

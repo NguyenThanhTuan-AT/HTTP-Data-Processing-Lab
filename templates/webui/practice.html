@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<header class="page-header"><h1>{{ page_title }}</h1></header>
+<p>{{ description }}</p>
+{% include "webui/practice_help.html" %}
+<div id="learning-practice" data-topic="{{ topic }}"></div>
+<p>Thực hành trên dữ liệu giả riêng của bạn. Không nhập thông tin thật hoặc bí mật. Công cụ chỉ gọi endpoint cố định trong ứng dụng, không kết nối máy chủ ngoài.</p>
+<div id="practice-alert" role="status"></div>
+<section class="card" data-practice-panel="playground" {% if topic != 'practice' %}hidden{% endif %}>
+  <h2>Soạn request và đọc response</h2>
+  <p>GET xem dữ liệu; POST tạo (201, trùng: 409); PUT thay toàn bộ (bắt buộc name và quantity); PATCH sửa một phần; DELETE xóa duy nhất dữ liệu giả của bạn (204, không còn: 404). Tạo dữ liệu bằng POST trước khi sửa. quantity: 0–1000, name: 1–80 ký tự.</p>
+  <form id="practice-form" class="form-stack">
+    <label>Method <select id="practice-method" class="form-control"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select></label>
+    <label>Endpoint nội bộ <select id="practice-target" class="form-control"><option value="/api/practice/data/">Dữ liệu giả cá nhân</option><option value="/api/practice/rate/">Rate limit 5/min</option><option value="/api/practice/staff-probe/">Kiểm tra quyền Admin (không trả dữ liệu thật)</option><option value="/api/practice/validate/">Chỉ kiểm tra JSON (POST/PUT)</option></select></label>
+    <label>Query <select id="practice-query" class="form-control"><option value="">Không có</option><option value="?format_hint=json">format_hint=json</option><option value="?format_hint=text">format_hint=text</option></select></label>
+    <label>Headers (JSON; chỉ Content-Type, X-Lab-Note)<textarea id="practice-headers" class="form-control mono" rows="3">{"Content-Type":"application/json","X-Lab-Note":"demo"}</textarea></label>
+    <label>Body (JSON thô, tối đa 4096 ký tự)<textarea id="practice-body" class="form-control mono" rows="5" maxlength="4096">{"name":"Demo student","quantity":1}</textarea></label>
+    <label>Xác thực mục tiêu <select id="practice-auth" class="form-control"><option value="current">Danh tính hiện tại</option><option value="none">Không có xác thực (401)</option><option value="invalid">JWT giả không hợp lệ (401)</option></select></label>
+    <button class="btn btn-primary" type="submit">Gửi yêu cầu nội bộ</button>
+  </form>
+  <h3>Response: status / headers / body / thời gian xử lý</h3>
+  <pre id="practice-response" class="code-box" aria-live="polite">Chưa gửi.</pre>
+</section>
+<section class="card" data-practice-panel="suite" {% if topic != 'fuzzing' and topic != 'rate' and topic != 'access' %}hidden{% endif %}>
+  <h2 id="practice-suites">Thực hành kiểm chứng</h2>
+  <p data-suite-description>Fuzzing gồm 6 ca dữ liệu cố định, không thay đổi dữ liệu. Security kiểm tra 401 khi thiếu/sai JWT, 200 cho danh tính hiện tại và 403/200 theo quyền Admin. Rate gửi tuần tự 8 request đến endpoint giả (5/min/User), nhận 429 khi vượt ngân sách còn lại trong cửa sổ hiện tại. Mỗi người tối đa 3 lượt suite/phút, không có tùy chọn tăng số lượng, URL hay chạy song song. PASS nghĩa là actual khớp expected; HTTP 400/401/403/415/429 có thể là kết quả đúng.</p>
+  <button type="button" class="btn btn-secondary" data-suite="fuzzing">Chạy fuzzing</button>
+  <button type="button" class="btn btn-secondary" data-suite="security">Kiểm tra xác thực/quyền</button>
+  <button type="button" class="btn btn-secondary" data-suite="rate">Kiểm thử tải nhỏ (8 request)</button>
+  <p id="practice-suite-summary" role="status">Chưa chạy.</p><div id="practice-suite-table" class="table-wrap"></div><details><summary>Chi tiết JSON của lần chạy</summary><pre id="practice-suite" class="code-box" aria-live="polite">Chưa chạy.</pre></details>
+</section>
+<section class="card" data-practice-panel="xss" {% if topic != 'stored_xss' and topic != 'reflected_xss' %}hidden{% endif %}>
+  <h2 id="practice-security">Thực hành XSS trong sandbox</h2>
+  <p>Chọn reflected để phản hồi ngay hoặc stored để lưu marker trong phiên riêng rồi đọc lại. So sánh trước/sau escape: script cố định chỉ đánh dấu DOM giả. Hai iframe sandbox allow-scripts có origin riêng, CSP chỉ cho script nonce cố định, cấm mạng, form và điều hướng trang cha. Không truyền dữ liệu thật hay cookie/token. PASS chỉ xuất hiện sau khi cả hai khung báo kết quả thực tế: trước chạy, sau escape không chạy.</p>
+  <button type="button" class="btn btn-secondary" data-xss="reflected">Reflected demo</button>
+  <button type="button" class="btn btn-secondary" data-xss="stored">Lưu stored demo</button>
+  <button type="button" class="btn btn-secondary" id="practice-stored">Đọc marker phiên</button>
+  <pre id="practice-xss" class="code-box"></pre>
+  <p id="practice-verification" role="status">Chưa kiểm chứng.</p>
+  <h3>Trước phòng vệ (dữ liệu giả)</h3>
+  <iframe id="practice-preview" title="Trước escape, script cố định trong origin cô lập" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+  <h3>Sau phòng vệ (escape HTML)</h3>
+  <iframe id="practice-protected" title="Sau escape, payload là văn bản" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+</section>
+<section class="card" data-practice-panel="history" {% if topic != 'history' %}hidden{% endif %}>
+  <h2 id="practice-personal">Metadata thực hành cá nhân</h2>
+  <p>Tối đa 200 metadata mỗi User; không lưu body, query, headers, mật khẩu, token hay cookie. Response chỉ hiển thị trong trang hiện tại.</p>
+  <label>Lọc loại <select id="practice-filter-kind" class="form-control"><option value="">Tất cả</option><option>playground</option><option>fuzzing</option><option>rate</option><option>security</option></select></label><label>Lọc kết quả <select id="practice-filter-result" class="form-control"><option value="">Tất cả</option><option value="pass">PASS</option><option value="fail">FAIL</option><option value="4xx">HTTP 4xx</option></select></label>
+<button type="button" class="btn btn-secondary" id="practice-refresh">Tải lại lịch sử</button>
+  <div id="practice-history-table" class="table-wrap"></div><details><summary>Metadata dạng JSON</summary><pre id="practice-history" class="code-box"></pre></details>
+</section>
+<section class="card" data-practice-panel="monitor" id="practice-admin" hidden data-auth-nav="staff">
+  <h2>Giám sát thực hành (Admin)</h2>
+  <p>Thống kê method/status/latency và kết quả fuzzing/security/rate. Sự kiện audit thực tế được đếm riêng; mã 4xx và ca kiểm thử giả không được coi là tấn công. Nhật ký request tổng thể tiếp tục nằm trong Dashboard.</p>
+  <button type="button" class="btn btn-secondary" id="practice-monitor">Tải thống kê</button>
+  <pre id="practice-monitoring" class="code-box"></pre>
+</section>
+<section class="card"><h2>Học tiếp</h2><a href="{% url 'guide' %}">Đọc hướng dẫn</a> · <a href="{% url 'inspector' %}">HTTP Inspector</a> · <a href="{% url 'history' %}">Lịch sử của tôi</a></section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/practice.js' %}"></script>{% endblock %}
