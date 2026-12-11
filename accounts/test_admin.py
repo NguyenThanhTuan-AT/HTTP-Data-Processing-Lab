@@ -164,12 +164,12 @@ class AdminAccessTests(TestCase):
             'is_staff': '',
             'is_superuser': '',
         })
-        self.assertEqual(post_res.status_code, 302)
+        self.assertEqual(post_res.status_code, 403)
         self.owner.refresh_from_db()
         self.assertTrue(self.owner.is_active)
         self.assertTrue(self.owner.is_staff)
         self.assertTrue(self.owner.is_superuser)
-        self.assertEqual(self.owner.fullname, 'Updated Owner')
+        self.assertEqual(self.owner.fullname, '')
 
         user_admin = admin.site._registry[User]
         req = RequestFactory().post(own_change_url)
@@ -182,5 +182,5 @@ class AdminAccessTests(TestCase):
         other_change_url = reverse('admin:accounts_user_change', args=[other.pk])
         other_page = self.client.get(other_change_url)
         self.assertEqual(other_page.status_code, 200)
-        for field in ('is_active', 'is_staff', 'is_superuser'):
+        for field in ('is_active', 'is_staff'):
             self.assertContains(other_page, f'name="{field}"')

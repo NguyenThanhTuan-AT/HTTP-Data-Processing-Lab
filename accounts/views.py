@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
@@ -38,15 +39,25 @@ class ProfileView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         return self.request.user
 
+    @transaction.atomic
+    def perform_update(self, serializer):
+        from .policy import audit
+        user = serializer.save()
+        audit(user, user, 'profile.update', serializer.validated_data.keys())
+
 
 class DeleteUserView(generics.GenericAPIView):
     permission_classes = [IsAdminUser]
 
+    @transaction.atomic
     def delete(self, request, pk):
         user = get_object_or_404(User, pk=pk)
         if user.pk == request.user.pk:
             raise PermissionDenied('Không được tự xóa chính tài khoản của mình.')
         if user.is_staff or user.is_superuser:
             raise PermissionDenied('Không được xóa tài khoản quản trị qua API này.')
+        from .policy import require_lower, audit
+        require_lower(request.user, user)
+        audit(request.user, user, 'api.delete')
         user.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

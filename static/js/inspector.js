@@ -371,6 +371,8 @@
       });
     });
 
+    endpointSelect.addEventListener('change', applySpecDefaults);
+    methodSelect.addEventListener('change', () => { setMethodDisplay(methodSelect.value); updateIndicators(); });
     bodyTextarea.addEventListener('input', updateIndicators);
     authModeSelect.addEventListener('change', updateIndicators);
     idInput.addEventListener('input', updateEndpointDisplay);
@@ -450,6 +452,7 @@
       const reqOptions = {
         method: method,
         autoRefresh: false,
+        testing: true,
       };
 
       if (authMode === 'none') {
@@ -468,6 +471,9 @@
 
       try {
         const res = await HttpLab.apiRequest(targetUrl, reqOptions);
+        if (res.ok && res.data && (spec.id === 'login' || spec.id === 'refresh')) {
+          HttpLab.setTokens(res.data.access, res.data.refresh || HttpLab.getTokens().refresh);
+        }
         statusBadge.className = HttpLab.getStatusBadgeClass(res.status);
         statusBadge.textContent = res.status + ' ' + res.statusText;
         durationEl.textContent = res.durationMs + ' ms';
@@ -475,13 +481,17 @@
         sizeEl.textContent = formatBytes(byteSize);
 
         resBodyBox.textContent = res.data
-          ? JSON.stringify(res.data, null, 2)
+          ? JSON.stringify(HttpLab.redactForDisplay(res.data), null, 2)
           : (res.rawText || '(Không có Response Body — HTTP ' + res.status + ')');
-        resHeadersBox.textContent = JSON.stringify(res.responseHeaders, null, 2);
+        resHeadersBox.textContent = JSON.stringify(HttpLab.redactForDisplay(res.responseHeaders), null, 2);
 
-        const maskedBodyDisplay = (spec.id === 'login' || spec.id === 'register')
+        const maskedBodyDisplay = (['login', 'register', 'refresh', 'logout'].includes(spec.id))
           ? '(Body chứa thông tin nhạy cảm/password — kiểm tra trực tiếp trong khung nhập)'
-          : (res.requestBodyText || '(Trống)');
+          : (() => {
+              if (!res.requestBodyText) return '(Trống)';
+              try { return JSON.stringify(HttpLab.redactForDisplay(JSON.parse(res.requestBodyText)), null, 2); }
+              catch (_) { return '(Body thô không có cấu trúc — đã ẩn để tránh lộ bí mật)'; }
+            })();
 
         const rawReqLines = [
           method + ' ' + targetUrl + ' HTTP/1.1',
@@ -510,6 +520,7 @@
       }
     });
 
+    endpointSelect.value = 'profile_get';
     const initialPreset = new URLSearchParams(window.location.search).get('endpoint');
     if (initialPreset && ALLOWLIST.some(function (item) { return item.id === initialPreset; })) {
       endpointSelect.value = initialPreset;

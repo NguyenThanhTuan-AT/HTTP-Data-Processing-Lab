@@ -64,7 +64,7 @@
         const isSuperAdmin = Boolean(user.is_staff && user.is_superuser);
         roleTd.appendChild(HttpLab.createEl('span', {
           className: user.is_staff ? 'badge badge-4xx' : 'badge badge-2xx',
-          text: isSuperAdmin ? 'Super Admin' : (user.is_staff ? 'Admin' : 'User'),
+          text: user.is_owner ? 'System Owner' : isSuperAdmin ? 'Super Admin' : (user.is_staff ? 'Admin' : 'User'),
         }));
         tr.appendChild(roleTd);
 
@@ -98,14 +98,6 @@
 
     async function loadUsers(page) {
       currentPage = page || 1;
-      const tokens = HttpLab.getTokens();
-      if (!tokens.access) {
-        renderEmptyRow('Chưa đăng nhập (HTTP 401).');
-        prevBtn.disabled = true;
-        nextBtn.disabled = true;
-        HttpLab.showAlert(alertBox, 'warning', 'HTTP 401: Bạn cần đăng nhập bằng tài khoản quản trị (is_staff=true) để xem danh sách.');
-        return;
-      }
 
       try {
         const res = await HttpLab.apiRequest('/api/user/?page=' + currentPage, { method: 'GET' });
