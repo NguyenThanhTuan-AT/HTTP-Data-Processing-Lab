@@ -1,0 +1,178 @@
+"""Four bounded experiment groups over real localhost HTTP; standard library only."""
+import argparse
+import csv
+import gzip
+import hashlib
+import io
+import json
+from pathlib import Path
+import sqlite3
+import time
+from urllib.request import Request, build_opener, HTTPRedirectHandler, ProxyHandler
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise RuntimeError('Redirect refused')
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--port', type=int, default=8000)
+parser.add_argument('--isolated-db', required=True, help='New isolated-*.sqlite3 file printed by run_isolated_lab.py')
+parser.add_argument('--output', default='.verification/research-results.csv')
+parser.add_argument('--dataset-count', type=int, default=100)
+parser.add_argument('--dataset-name', default='Dữ liệu giả HTTP')
+parser.add_argument('--dataset-quantity', type=int, default=3)
+args = parser.parse_args()
+isolated_db = Path(args.isolated_db).resolve()
+verification_dir = Path(__file__).resolve().parents[1] / '.verification'
+if isolated_db.parent != verification_dir or not isolated_db.name.startswith('isolated-') or not isolated_db.is_file():
+    parser.error('Only an existing isolated-*.sqlite3 directly inside .verification is allowed')
+if not 1 <= args.dataset_count <= 500 or not 0 <= args.dataset_quantity <= 1000 or not 1 <= len(args.dataset_name.strip()) <= 80:
+    parser.error('Dataset vượt giới hạn count/name/quantity')
+if not 1 <= args.port <= 65535:
+    parser.error('Invalid port')
+base = f'http://127.0.0.1:{args.port}/api/research/'
+opener = build_opener(ProxyHandler({}), NoRedirect())
+with opener.open(f'http://127.0.0.1:{args.port}/', timeout=5) as identity:
+    if identity.headers.get('X-Lab-Isolated-Database') != isolated_db.name:
+        parser.error('Server does not identify this isolated database. No experiment requests were sent.')
+rows = []
+
+
+def call(group, case, method, path, expected, body=None, headers=None, check=None):
+    hdr = {'Content-Type': 'application/json', 'X-Lab-Request': 'research', 'Accept-Encoding': 'identity'}
+    hdr.update(headers or {})
+    payload = body.encode() if isinstance(body, str) else (json.dumps(body).encode() if body is not None else None)
+    start = time.perf_counter()
+    try:
+        response = opener.open(Request(base + path, data=payload, headers=hdr, method=method), timeout=10)
+    except HTTPError as error:
+        response = error
+    with response:
+        raw = response.read()
+        status = response.status
+        response_headers = dict(response.headers.items())
+    latency = (time.perf_counter() - start) * 1000
+    decoded = gzip.decompress(raw) if response_headers.get('Content-Encoding') == 'gzip' else raw
+    try:
+        data = json.loads(decoded)
+    except (ValueError, UnicodeDecodeError):
+        data = None
+    result = {'status': status, 'raw': raw, 'decoded': decoded, 'data': data, 'headers': response_headers}
+    if callable(expected):
+        expected = expected(result)
+    passed = status == expected and (check(result) if check else True)
+    row = {'group': group, 'case': case, 'method': method, 'path': path.split('?')[0],
+           'expected': expected, 'actual': status, 'passed': passed, 'latency_ms': round(latency, 3),
+           'raw_body_bytes': len(raw), 'decoded_bytes': len(decoded), 'note': ''}
+    rows.append(row)
+    print(f'{group} {case}: {"PASS" if passed else "FAIL"} expected={expected} actual={status} {latency:.3f}ms raw={len(raw)}B')
+    return result
+
+
+def db_snapshot():
+    db = isolated_db
+    with sqlite3.connect(db.as_uri() + '?mode=ro', uri=True) as conn:
+        return conn.execute('SELECT id,name,quantity FROM research_item ORDER BY id').fetchall()
+
+
+def tn01():
+    created = call('TN01', 'POST create', 'POST', 'items/', 201, {'name': 'TN01 synthetic', 'quantity': 3})
+    item_id = created['data']['id']
+    path = f'items/{item_id}/'
+    try:
+        call('TN01', 'GET read', 'GET', path, 200, check=lambda r: r['data']['quantity'] == 3)
+        call('TN01', 'PUT replace', 'PUT', path, 200, {'name': 'TN01 replaced', 'quantity': 4}, check=lambda r: r['data']['name'] == 'TN01 replaced')
+        call('TN01', 'PATCH partial', 'PATCH', path, 200, {'quantity': 7}, check=lambda r: r['data']['quantity'] == 7 and r['data']['name'] == 'TN01 replaced')
+        call('TN01', 'GET query', 'GET', 'items/?q=TN01&min_quantity=7', 200, check=lambda r: any(i['id'] == item_id for i in r['data']['items']))
+        call('TN01', 'DELETE', 'DELETE', path, 200, check=lambda r: r['data'] == {'message': 'Đã xóa bản ghi thành công.', 'id': item_id})
+        call('TN01', 'GET deleted', 'GET', path, 404)
+    finally:
+        if any(i[0] == item_id for i in db_snapshot()):
+            call('TN01', 'cleanup', 'DELETE', path, 200)
+
+
+def tn02():
+    cases = [('malformed', '{', 'application/json', 400),
+             ('missing field', {'name': 'demo'}, 'application/json', 400),
+             ('wrong type', {'name': 'demo', 'quantity': 'abc'}, 'application/json', 400),
+             ('out of range', {'name': 'demo', 'quantity': 1001}, 'application/json', 400),
+             ('media type', 'name=demo', 'text/plain', 415)]
+    for name, body, media_type, expected in cases:
+        before = db_snapshot()
+        call('TN02', name, 'POST', 'items/', expected, body, {'Content-Type': media_type})
+        unchanged = before == db_snapshot()
+        rows[-1]['passed'] &= unchanged
+        rows[-1]['note'] = 'SQLite unchanged' if unchanged else 'SQLITE CHANGED'
+
+
+def tn03():
+    reference = None
+    config = urlencode({'count': args.dataset_count, 'name': args.dataset_name, 'quantity': args.dataset_quantity})
+    for representation in ('json', 'csv'):
+        original = None
+        for encoding in ('identity', 'gzip'):
+            r = call('TN03', representation + '/' + encoding, 'GET', f'dataset/?{config}&representation={representation}&encoding={encoding}', 200)
+            if encoding == 'identity':
+                original = r['decoded']
+            valid = r['decoded'] == original
+            valid &= len(r['raw']) == int(r['headers']['Content-Length']) == int(r['headers']['X-Lab-Encoded-Bytes'])
+            valid &= len(r['decoded']) == int(r['headers']['X-Lab-Uncompressed-Bytes'])
+            if encoding == 'gzip':
+                valid &= r['raw'].startswith(b'\x1f\x8b') and r['headers'].get('Content-Encoding') == 'gzip'
+            parsed = json.loads(r['decoded']) if representation == 'json' else list(csv.DictReader(io.StringIO(r['decoded'].decode())))
+            normalized = [{'id': int(i['id']), 'name': i['name'], 'quantity': int(i['quantity'])} for i in parsed]
+            if reference is None:
+                reference = normalized
+            valid &= normalized == reference and len(normalized) == args.dataset_count
+            saved = (1 - len(r['raw']) / len(r['decoded'])) * 100
+            rows[-1]['passed'] &= valid
+            rows[-1]['note'] = f'saved={saved:.2f}%; sha256(decoded)={hashlib.sha256(r["decoded"]).hexdigest()}; content-type={r["headers"].get("Content-Type")}; content-encoding={r["headers"].get("Content-Encoding", "identity")}'
+
+
+def tn04():
+    for name, token, expected in [('missing', None, 401), ('invalid', 'invalid', 401), ('reader', 'lab-reader', 403), ('writer', 'lab-writer', 200)]:
+        call('TN04', name, 'GET', 'probe/', expected, headers={'Authorization': 'Bearer ' + token} if token else {})
+    remaining = None
+    for i in range(8):
+        # Infer remaining budget from first actual response; verify subsequent sequence.
+        expected = (lambda r: 429 if r['status'] == 429 else 200) if remaining is None else (200 if i < remaining else 429)
+        r = call('TN04', f'rate {i+1}', 'GET', 'rate/', expected, headers={'Authorization': 'Bearer lab-reader'})
+        if remaining is None:
+            remaining = max(0, 6 - r['data']['request']) if r['status'] == 200 else 0
+            rows[-1]['expected'] = 200 if remaining else 429
+            rows[-1]['passed'] = r['status'] == rows[-1]['expected'] and r['status'] in (200, 429)
+        rows[-1]['note'] = f'initial remaining budget={remaining}; max 8 sequential requests'
+    call('TN04', 'store fixed fixture', 'POST', 'xss/store/', lambda r: 201 if r['status'] == 201 else 200, {'fixture': 'synthetic'})
+    with sqlite3.connect(isolated_db.as_uri() + '?mode=ro', uri=True) as conn:
+        rows[-1]['passed'] &= conn.execute('SELECT marker FROM research_storeddemo WHERE id=1').fetchone() == ('synthetic',)
+        stored_payload = conn.execute('SELECT payload FROM research_storeddemo WHERE id=1').fetchone()[0]
+        rows[-1]['passed'] &= '<script>' in stored_payload and 'document.body.dataset.executed' in stored_payload
+    for mode in ('vulnerable', 'escaped'):
+        r = call('TN04', 'stored XSS ' + mode, 'GET', 'xss/render/?mode=' + mode, 200)
+        policy = r['headers'].get('Content-Security-Policy', '')
+        rows[-1]['passed'] &= 'sandbox allow-scripts;' in policy and 'allow-same-origin' not in policy and "connect-src 'none'" in policy
+        rows[-1]['passed'] &= (b'&lt;script&gt;' in r['raw']) if mode == 'escaped' else (b'document.body.dataset.executed="yes"' in r['raw'])
+        rows[-1]['note'] = 'HTTP/storage/CSP only; browser execution must be verified in UI'
+
+
+failure = None
+try:
+    for suite in (tn01, tn02, tn03, tn04):
+        suite()
+except Exception as error:
+    failure = str(error)
+    print('ERROR:', failure)
+finally:
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open('w', newline='', encoding='utf-8-sig') as stream:
+        writer = csv.DictWriter(stream, fieldnames=['group', 'case', 'method', 'path', 'expected', 'actual', 'passed', 'latency_ms', 'raw_body_bytes', 'decoded_bytes', 'note'])
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f'{sum(r["passed"] for r in rows)}/{len(rows)} PASS; output: {output}')
+raise SystemExit(1 if failure or any(not r['passed'] for r in rows) else 0)
+

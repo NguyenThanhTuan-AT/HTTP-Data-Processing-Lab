@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HTTP Data Processing Lab</title>
+<link rel="stylesheet" href="/assets/research.css">
+<script src="/assets/research.js" defer>
+</script>
+</head>
+<body>
+<aside>
+<div class="brand">HTTP<span>DATA PROCESSING LAB</span>
+</div>
+<p class="local">● LOCALHOST · DỮ LIỆU GIẢ</p>
+<nav>
+<button data-page="overview" class="active">Tổng quan</button>
+<button data-page="workbench">Ứng dụng xử lý dữ liệu</button>
+<details open>
+<summary>Thực nghiệm</summary>
+<button data-page="tn02">Kiểm tra dữ liệu JSON</button>
+<button data-page="tn03">Định dạng và nén dữ liệu</button>
+<button data-page="tn04">Bảo mật HTTP</button>
+</details>
+<a class="nav-link" href="#journal">Kết quả và nhật ký</a>
+<a class="nav-link" href="#usage">Cách sử dụng</a>
+</nav>
+<div class="aside-note">Django · DRF · SQLite<br>Request thật. Kết quả đo thực tế.</div>
+</aside>
+<main>
+<header>
+<span>ỨNG DỤNG XỬ LÝ DỮ LIỆU TRONG HTTP</span>
+<button id="theme" type="button">Đổi sáng/tối</button>
+</header>
+<section id="overview" class="page">
+<h1>HTTP Data Processing Lab</h1>
+<p>Soạn yêu cầu, xử lý dữ liệu SQLite và xem phản hồi HTTP thực tế.</p>
+<button data-page="workbench" class="primary">Gửi yêu cầu HTTP</button>
+<h2>Bốn nội dung nghiên cứu</h2>
+<div class="experiment-links">
+<button data-page="workbench">Methods, CRUD và query</button>
+<button data-page="tn02">Kiểm tra dữ liệu JSON</button>
+<button data-page="tn03">Định dạng và nén dữ liệu</button>
+<button data-page="tn04">Bảo mật HTTP</button>
+</div>
+<p>Chỉ dùng dữ liệu giả trên localhost. Bắt đầu với Methods/CRUD trong ứng dụng, rồi kiểm tra JSON, định dạng/nén và bảo mật HTTP.</p>
+</section>
+<section id="workbench" class="page" hidden>
+<p class="eyebrow">HTTP WORKBENCH</p>
+<h1>Ứng dụng xử lý dữ liệu</h1>
+<p>API dữ liệu: <code>/api/research/items/</code>. Đọc theo id hoặc sửa/xóa bằng <code>/api/research/items/1/</code>. Query hỗ trợ <code>q</code>, <code>min_quantity</code>.</p>
+<div class="panel">
+<form id="request-form">
+<div class="request-bar">
+<label>Method<select id="method">
+<option>GET</option>
+<option>POST</option>
+<option>PUT</option>
+<option>PATCH</option>
+<option>DELETE</option>
+</select>
+</label>
+<label class="grow">Endpoint và query<input id="endpoint" value="/api/research/items/" spellcheck="false">
+</label>
+<button class="primary" type="submit">Gửi yêu cầu</button>
+<button type="reset">Đặt lại</button>
+</div>
+<p id="method-note" class="hint" aria-live="polite"></p>
+<div class="columns">
+<label>Headers (JSON)<textarea id="headers" rows="5" aria-describedby="headers-feedback" spellcheck="false">{"Content-Type":"application/json","X-Lab-Note":"demo"}</textarea>
+<span id="headers-feedback" class="hint" aria-live="polite"></span>
+</label>
+<label>Request body<textarea id="body" rows="5" aria-describedby="body-note" disabled placeholder="GET không gửi request body."></textarea>
+<span id="body-note" class="hint">GET không gửi request body; ô này được tạm khóa.</span>
+</label>
+</div>
+<p id="request-status" class="request-status" role="status" aria-live="polite"></p>
+</form>
+<p class="hint">Chỉ localhost, dữ liệu giả. Cảnh báo không khóa nút gửi. Headers không hợp lệ đi tới helper kiểm tra riêng; body gửi nguyên văn tới API.</p>
+</div>
+<div class="panel">
+<h2>HTTP Inspector</h2>
+<div id="metrics" class="metrics">Chưa gửi yêu cầu</div>
+<div class="columns">
+<div>
+<h3>Request đã gửi</h3>
+<p class="hint">Headers do Lab cấu hình; Host, Cookie, Content-Length, Accept-Encoding do browser quản lý. Một số trường request được che.</p>
+<pre id="request-view">—</pre>
+</div>
+<div>
+<h3>Response đã nhận</h3>
+<h4>Headers</h4>
+<pre id="response-headers">—</pre>
+<h3 id="response-body-title">Response body</h3>
+<label class="json-display"><input id="pretty-json" type="checkbox" checked aria-controls="response-body"> Định dạng JSON dễ đọc</label>
+<pre id="response-body">—</pre>
+<p id="response-note" class="hint">Chưa có response. Gửi yêu cầu để xem nội dung server trả về.</p>
+</div>
+</div>
+<p class="hint">Response thật, hiển thị như văn bản. Browser ms gồm đọc body; server ms đo tại backend. Bytes là sau giải nén; byte GZip xem X-Lab-Encoded-Bytes.</p>
+</div>
+</section>
+<section id="tn02" class="page" hidden>
+<h1>Kiểm tra dữ liệu JSON</h1>
+<form id="json-form">
+<label>Mẫu dữ liệu<select id="json-sample">
+<option value="valid">Hợp lệ</option>
+<option value="malformed">Sai cú pháp</option>
+<option value="type">Sai kiểu</option>
+<option value="missing">Thiếu trường</option>
+</select>
+</label>
+<label>Body gửi nguyên văn<textarea id="json-body" rows="7">{"name":"Mẫu JSON","quantity":2}</textarea>
+</label>
+<button class="primary">Gửi JSON</button> <button type="reset">Đặt lại</button>
+</form>
+<p class="hint">Gửi body nguyên văn. Đối chiếu Item trước/sau; Event vẫn có thể tăng. Tránh sửa dữ liệu đồng thời.</p>
+<p id="json-verdict" role="status">
+</p>
+<div class="results" id="results-2">
+</div>
+</section>
+<section id="tn03" class="page" hidden>
+<h1>Định dạng và nén dữ liệu</h1>
+<form id="dataset-form">
+<div class="columns">
+<label>Số bản ghi (1–500)<input id="dataset-count" type="number" min="1" max="500" value="100" required>
+</label>
+<label>Tên dữ liệu<input id="dataset-name" value="Dữ liệu giả HTTP" maxlength="80" required>
+</label>
+<label>Quantity (0–1000)<input id="dataset-quantity" type="number" min="0" max="1000" value="3" required>
+</label>
+<label>Định dạng<select id="dataset-format">
+<option value="json">JSON</option>
+<option value="csv">CSV</option>
+</select>
+</label>
+<label>Nén<select id="dataset-encoding">
+<option value="identity">Không nén</option>
+<option value="gzip">GZip</option>
+</select>
+</label>
+</div>
+<button class="primary">Đo dữ liệu</button> <button type="reset">Đặt lại</button>
+</form>
+<p class="hint">Giữ cùng dataset khi so sánh. Entity bytes từ server, decoded bytes sau giải nén. Tiết kiệm = (1 − entity/decoded) × 100%; không gồm headers/TCP.</p>
+<div id="dataset-results" class="table-wrap">
+</div>
+</section>
+<section id="tn04" class="page" hidden>
+
+<h1>Bảo mật HTTP</h1>
+<p>Danh tính giả <code>lab-reader</code> và <code>lab-writer</code>; không có tài khoản thật. Thử 401/403/200; tối đa 8 request rate limit (5/phút/danh tính). Chạy lại trong cùng phút có thể nhận 429 sớm hơn.</p>
+<form id="security-form">
+<div class="columns">
+<label>Danh tính cho rate limit<select id="security-identity">
+<option>lab-reader</option>
+<option>lab-writer</option>
+</select>
+</label>
+<label>Số request (1–8)<input id="security-count" type="number" min="1" max="8" value="8" required>
+</label>
+</div>
+<label>Nội dung giả lưu cùng fixture (tối đa 200 ký tự)<input id="security-message" maxlength="200" value="Lời nhắn thử nghiệm">
+</label>
+<button class="primary">Kiểm tra bảo mật</button> <button type="reset">Đặt lại</button>
+</form>
+<div class="results" id="results-4">
+</div>
+<div class="panel">
+<h2>Stored XSS · sandbox cô lập</h2>
+<p>Lưu payload giả cố định vào SQLite rồi đọc lại trong hai iframe sandbox không có quyền cùng origin, không kết nối mạng. PASS chỉ khi khung trước chạy script và khung sau không chạy.</p>
+<div class="columns">
+<div>
+<h3>Trước escape</h3>
+<iframe id="xss-before" sandbox="allow-scripts" title="Stored XSS trước escape">
+</iframe>
+</div>
+<div>
+<h3>Sau escape</h3>
+<iframe id="xss-after" sandbox="allow-scripts" title="Stored XSS sau escape">
+</iframe>
+</div>
+</div>
+<p id="xss-verdict">Chưa chạy</p>
+</div>
+</section>
+<div id="inspector-host">
+</div>
+<section id="journal" class="panel journal" tabindex="-1">
+<div class="section-heading">
+<h2>Kết quả và nhật ký</h2>
+<div>
+<button id="refresh-events">Làm mới</button>
+<button id="export-results">Xuất kết quả CSV</button>
+<a class="button" href="/api/research/events/?export=csv">Tải log CSV</a>
+</div>
+</div>
+<p class="hint">Log giữ 500 request, hiển thị 30 dòng, gồm 404 routing. Không lưu query/headers/body; request bị chặn trước lớp đo không có Event.</p>
+<p id="monitor-summary" role="status">
+</p>
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Đường dẫn</th>
+<th>Status</th>
+<th>Server ms</th>
+<th>Body bytes</th>
+</tr>
+</thead>
+<tbody id="events">
+</tbody>
+</table>
+</div>
+</section>
+<p id="notice" role="status">
+</p>
+<details id="usage" class="documentation">
+<summary>Cách sử dụng</summary>
+<p><strong>Methods và CRUD:</strong> chọn Method trước, rồi sửa endpoint/headers/body và gửi. POST tạo dữ liệu; lấy ID thật từ response để GET, PUT đủ name/quantity, PATCH một phần hoặc DELETE. GET hỗ trợ <code>/api/research/items/?q=HTTP&amp;min_quantity=2</code>. Đổi Method hoặc Đặt lại nạp mẫu của Method đang chọn; kiểm tra lại ID trước khi sửa/xóa.</p>
+<p><strong>Kiểm tra dữ liệu JSON:</strong> chọn mẫu hoặc nhập raw body; server phân biệt parsing và validation. Lỗi không đổi Item, nhưng Event có thể tăng; thao tác đồng thời làm mất độ tin cậy phép đối chiếu.</p>
+<p><strong>Định dạng và nén dữ liệu:</strong> giữ cùng số hàng/tên/quantity, đo từng JSON/CSV và Không nén/GZip. Browser hiển thị body đã giải nén; entity bytes lấy từ header thật.</p>
+<p><strong>Bảo mật HTTP:</strong> chỉ dùng danh tính giả, tối đa 8 lượt rate và fixture XSS cố định trong sandbox. Lời nhắn tự nhập luôn escape. Đặt lại chỉ khôi phục đầu vào, không xóa DB, log hay lịch sử kết quả.</p>
+<p><strong>Phân biệt lỗi:</strong> ngoài /api/research/ bị chặn ở client, không có HTTP status. Đường dẫn trong phạm vi chưa tồn tại trả 404 routing; ID thiếu trả 404 bản ghi. Method không hỗ trợ trả 405; parsing/validation 400 và media type 415 khi API áp dụng. Headers raw không chuyển được thành HTTP headers gửi tới helper riêng; Inspector ghi đúng request helper, không gọi API đích. Lỗi mạng không có response HTTP.</p>
+</details>
+<footer>HTTP Data Processing Lab · 2026 · Môi trường thực nghiệm cục bộ</footer>
+</main>
+</body>
+</html>

@@ -1,0 +1,99 @@
+// Execute the real request editor logic with deterministic DOM/fetch boundaries.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const elements = new Map();
+function el(id) {
+  if (!elements.has(id)) elements.set(id, {
+    value: id === 'method' ? 'GET' : '', checked: id === 'pretty-json', textContent: '',
+    className: '', attrs: {}, handlers: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    addEventListener(type, fn) { (this.handlers[type] ??= []).push(fn); }
+  });
+  return elements.get(id);
+}
+let calls = [], status = 200, body = '{"items":[]}', type = 'application/json', fail = false;
+const context = vm.createContext({
+  document: {getElementById: el, querySelectorAll: () => []},
+  URL, TextDecoder, Uint8Array, performance, location: {origin: 'http://127.0.0.1:8016'},
+  fetch: async (url, options) => {
+    calls.push({url: String(url), ...options});
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.credentials, 'omit');
+    if (fail) throw new TypeError('Network or redirect rejected');
+    return {status, ok: status < 300,
+      headers: new Map([['content-type', type], ['set-cookie', 'private-cookie']]),
+      arrayBuffer: async () => new TextEncoder().encode(body).buffer};
+  }
+});
+const source = fs.readFileSync(path.join(__dirname, '../research/static/research.js'), 'utf8');
+vm.runInContext(source.split('function addRow')[0], context);
+vm.runInContext('async function refreshEvents() {}', context);
+const run = code => vm.runInContext(code, context);
+async function submit() {
+  for (const fn of el('request-form').handlers.submit) await fn({preventDefault() {}, submitter: {disabled: false}});
+}
+async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
+(async () => {
+  let assertions = 0;
+  const bad = ['/api/hhhh/i', '/admin/', '/api/admin/', '/api/research/admin/',
+    '//outside.invalid/api/research/', 'https://outside.invalid/api/research/',
+    'http://127.0.0.1:8016/api/research/items/', '/api/research/../admin/',
+    '/api/research/./items/', '/api/research/%2e%2e/admin/', '/api/research/%252e%252e/admin/',
+    '/api/research/items%2f..%2fadmin/', '/api/research//items/', '/api/research/\\admin/',
+    '/api/research/items/#fragment', '/api/research/items/ /', '/api/research/%69tems/'];
+  for (const p of bad) {
+    body = '{"items":[]}'; await send('/api/research/items/');
+    const before = calls.length;
+    await assert.rejects(() => send(p));
+    assert.equal(calls.length, before); assert.equal(el('response-body').textContent, '');
+    assert(el('metrics').textContent.includes('Không có HTTP status')); assertions++;
+  }
+  for (const p of ['/api/research/not-found/', '/api/research/items/999999/', '/api/research/items/?q=%E1%BA%A3nh&min_quantity=2']) {
+    status = 404; body = '{"detail":"Not found."}'; const before = calls.length;
+    await send(p); assert.equal(calls.length, before + 1); assert(el('metrics').textContent.includes('404')); assertions++;
+  }
+  fail = true; await assert.rejects(() => send('/api/research/items/'));
+  assert.equal(el('response-body').textContent, ''); assert.equal(el('response-headers').textContent, '');
+  assert(el('metrics').textContent.includes('Không có HTTP status')); fail = false; assertions++;
+  el('endpoint').value = '/api/research/items/'; el('headers').value = '{"x';
+  status = 400; body = '{"stage":"headers","detail":"Invalid headers"}'; await submit();
+  assert(calls.at(-1).url.endsWith('/headers/validate/'));
+  assert.equal(JSON.parse(calls.at(-1).body).headers_raw, '{"x');
+  assert(el('request-status').textContent.includes('API đích không được gọi')); assertions++;
+  el('headers').value = '{"Authorization":"private-value","Host":"other"}'; await submit();
+  assert(!el('request-view').textContent.includes('private-value'));
+  // Out-of-scope target never reaches even the helper.
+  el('endpoint').value = '/api/hhhh/i'; const before = calls.length; await submit();
+  assert.equal(calls.length, before); assert.equal(el('response-body').textContent, ''); assertions++;
+  for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+    el('method').value = method; run('applyMethodDefaults()');
+    const preset = el('body').value; el('body').value = 'changed';
+    for (const fn of el('request-form').handlers.reset) fn({preventDefault() {}});
+    assert.equal(el('method').value, method); assert.equal(el('body').value, preset);
+    assert.equal(el('body').disabled, ['GET', 'DELETE'].includes(method)); assertions++;
+  }
+  el('method').value = 'POST'; run('applyMethodDefaults()');
+  for (const raw of ['', '{"name":', '[]']) {
+    el('body').value = raw; body = '{"detail":"Bad data"}'; status = 400; await submit();
+    assert.equal(calls.at(-1).body, raw); assertions++;
+  }
+  status = 200; body = '{"token":"private-token","quantity":7}'; type = 'application/json';
+  await send('/api/research/items/'); assert(el('response-body').textContent.includes('private-token'));
+  assert(el('response-headers').textContent.includes('private-cookie')); assertions++;
+  for (const [t, text] of [['text/csv','id,name\r\n1,demo\r\n'], ['text/html','<h1>404</h1>']]) {
+    type = t; body = text; await send('/api/research/not-found/'); assert.equal(el('response-body').textContent, text); assertions++;
+  }
+  type = 'application/json'; body = ' {"quantity":2}\n'; await send('/api/research/items/');
+  const count = calls.length, metrics = el('metrics').textContent;
+  el('pretty-json').checked = false; run('renderResponseBody()'); assert.equal(el('response-body').textContent, body);
+  assert.equal(calls.length, count); assert.equal(el('metrics').textContent, metrics); assertions++;
+  status=200;body='{"message":"Đã xóa bản ghi thành công.","id":57}';el('method').value='DELETE';el('endpoint').value='/api/research/items/57/';el('headers').value='{}';await submit();
+  assert.deepEqual(JSON.parse(el('response-body').textContent),JSON.parse(body));assert.equal(el('request-status').textContent,'');assert(!el('response-note').textContent.includes('xóa'));assertions++;
+  status=404;body='{"detail":"Not found."}';await submit();assert.equal(el('request-status').textContent,'');assertions++;
+  status=200;body='{"integer":9007199254740993,"name":"a b"}';await send('/api/research/items/');assert(el('response-body').textContent.includes('9007199254740993'));assertions++;
+  status=204;body='';await send('/api/research/items/');assert.equal(el('response-body').textContent,'');assertions++;
+  console.log(`PASS: ${assertions} frontend scenarios (scope, stale output, network/redirect, helper, raw body, reset, redaction, non-JSON, 204).`);
+})().catch(error => {console.error(error); process.exitCode = 1;});
+
