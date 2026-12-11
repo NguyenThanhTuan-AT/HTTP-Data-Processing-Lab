@@ -5,12 +5,10 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 
 class ThrottledLoginView(TokenObtainPairView):
-    authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
 
@@ -20,7 +18,6 @@ class LogoutSerializer(serializers.Serializer):
 
 
 class LogoutView(APIView):
-    authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -31,6 +28,8 @@ class LogoutView(APIView):
             if str(token['user_id']) != str(request.user.pk):
                 return Response({'detail': 'Token owner mismatch.'}, status=403)
             token.blacklist()
+            from .browser import revoke_token_sessions
+            revoke_token_sessions(serializer.validated_data['refresh'])
         except TokenError:
             return Response(
                 {'detail': 'Refresh token không hợp lệ hoặc đã bị thu hồi.'},

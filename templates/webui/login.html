@@ -28,9 +28,20 @@
   </section>
 
   <section class="card">
-    <h2 class="card-title">Phiên trình duyệt</h2>
-    <p>Đăng nhập được dùng chung giữa các cổng trên cùng hostname qua cookie HttpOnly.</p>
-    <p>JWT thực nghiệm được tạo riêng tại HTTP Inspector hoặc Postman. Token Inspector chỉ giữ trong bộ nhớ của trang hiện tại.</p>
+    <h2 class="card-title">Phiên JWT</h2>
+    <div id="token-alert" class="hidden"></div>
+    <div class="form-stack">
+      <div class="small">
+        <div><strong>Access Token:</strong> <span id="token-access-state" class="muted">Chưa có</span></div>
+        <div><strong>Hết hạn:</strong> <span id="token-access-exp" class="muted">—</span></div>
+        <div><strong>Refresh Token:</strong> <span id="token-refresh-state" class="muted">Chưa có</span></div>
+      </div>
+      <div class="form-row">
+        <button id="refresh-token-btn" type="button" class="btn btn-secondary btn-sm">Làm mới Token</button>
+        <button id="clear-token-btn" type="button" class="btn btn-danger btn-sm">Xóa phiên</button>
+      </div>
+      <pre id="login-response-box" class="code-box">Chưa có thao tác nào.</pre>
+    </div>
   </section>
 </div>
 {% endblock %}

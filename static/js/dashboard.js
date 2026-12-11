@@ -144,6 +144,12 @@
 
     async function loadDashboard(page) {
       currentPage = page || 1;
+      const tokens = HttpLab.getTokens();
+      if (!tokens.access) {
+        resetUnavailable('Chưa đăng nhập (HTTP 401).');
+        HttpLab.showAlert(alertBox, 'warning', 'HTTP 401: Cần đăng nhập bằng tài khoản quản trị (is_staff=true) để xem Dashboard.');
+        return;
+      }
 
       try {
         const results = await Promise.all([
@@ -195,6 +201,11 @@
     }
     if (exportBtn) {
       exportBtn.addEventListener('click', async function () {
+        const tokens = HttpLab.getTokens();
+        if (!tokens.access) {
+          HttpLab.showAlert(alertBox, 'warning', 'HTTP 401: Cần đăng nhập bằng tài khoản Admin để xuất CSV.');
+          return;
+        }
         try {
           const res = await HttpLab.apiRequest('/api/monitoring/logs/export/' + buildFilterQuery(null), {
             method: 'GET',

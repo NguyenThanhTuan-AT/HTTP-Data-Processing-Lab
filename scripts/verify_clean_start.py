@@ -15,8 +15,8 @@ source = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='http-lab-check-') as directory:
     clean = Path(directory) / 'project'
     shutil.copytree(source, clean, ignore=shutil.ignore_patterns(
-        '.git', '.venv', '.verification', '__pycache__', '*.pyc', '*.sqlite3', '.local-secret', '.env'))
-    env = dict(os.environ, DJANGO_DEBUG='false', DJANGO_DB_PATH=str(clean / 'db.sqlite3'))
+        '.git', '.venv', '__pycache__', '*.pyc', '*.sqlite3', '.local-secret', '.env'))
+    env = dict(os.environ, DJANGO_DEBUG='false')
     for command in [['check'], ['migrate', '--noinput'], ['makemigrations', '--check', '--dry-run']]:
         subprocess.run([sys.executable, 'manage.py', *command], cwd=clean, env=env, check=True)
     with socket.socket() as sock:

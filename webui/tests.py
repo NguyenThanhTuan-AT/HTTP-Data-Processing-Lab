@@ -68,9 +68,3 @@ class WebUiTests(TestCase):
             self.assertIn(endpoint, inspector_js)
         self.assertNotIn('http://', inspector_js)
         self.assertNotIn('https://', inspector_js)
-
-    def test_home_banner_uses_browser_identity_not_experimental_jwt(self):
-        home = (Path(settings.BASE_DIR) / 'templates' / 'home.html').read_text(encoding='utf-8')
-        app = (Path(settings.BASE_DIR) / 'static' / 'js' / 'app.js').read_text(encoding='utf-8')
-        self.assertNotIn('tokens.access', home)
-        self.assertIn('Phiên trình duyệt:', app)

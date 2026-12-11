@@ -31,14 +31,26 @@
     });
   }
 
-  // Experimental JWTs live only in this page's memory, never in web storage.
-  let testTokens = {access: '', refresh: ''};
-  function getTokens() { return Object.assign({}, testTokens); }
-  function setTokens(access, refresh) { testTokens = {access: access || '', refresh: refresh || ''}; }
-  ['http_lab_access_token', 'http_lab_refresh_token', 'http_lab_user_cache'].forEach(k => global.localStorage.removeItem(k));
+  function getTokens() {
+    return {
+      access: global.localStorage.getItem(STORAGE_KEYS.access) || '',
+      refresh: global.localStorage.getItem(STORAGE_KEYS.refresh) || '',
+    };
+  }
+
+  function setTokens(access, refresh) {
+    if (typeof access === 'string' && access) {
+      global.localStorage.setItem(STORAGE_KEYS.access, access);
+    }
+    if (typeof refresh === 'string' && refresh) {
+      global.localStorage.setItem(STORAGE_KEYS.refresh, refresh);
+    }
+    renderSessionPill();
+  }
 
   let verifiedUser = null;
   let authResolved = false;
+  let refreshFlight = null;
   let verifyFlight = null;
   let browserVersion = null;
   let authEpoch = 0;
@@ -49,10 +61,11 @@
     const entry = document.cookie.split('; ').find(x => x.startsWith('csrftoken='));
     return entry ? decodeURIComponent(entry.split('=')[1]) : '';
   }
-  async function bridge(method, version) {
+  async function bridge(method, refresh, version) {
     return fetch('/api/browser-session/', {
-      method: method, headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
-      body: JSON.stringify({version: version,
+      method: method, headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf(),
+        Authorization: 'Bearer ' + getTokens().access},
+      body: JSON.stringify({refresh: refresh, version: version,
         next: new URL(global.location.href || global.location.origin).searchParams.get('next')})
     });
   }
@@ -65,9 +78,9 @@
     if (channel && changed) channel.postMessage('changed');
   }
   async function logout() {
-    // Revocation compares the last observed version to protect newer logins.
+    // Cookie authenticates revocation even when the access JWT has expired.
     try {
-      const response = await bridge('DELETE', browserVersion);
+      const response = await bridge('DELETE', undefined, browserVersion);
       if (!response.ok) throw new Error('Không thể đăng xuất. Vui lòng thử lại.');
       clearSession();
       global.location.assign('/login/');
@@ -95,6 +108,17 @@
         if (!authority.user) {
           clearSession(); redirectForUser(null); return;
         }
+        const snapshot = getTokens();
+        if (!snapshot.access && !snapshot.refresh) {
+          verifiedUser = authority.user; authResolved = true; renderSessionPill(); return;
+        }
+        let response = await apiRequest('/api/update-profile/');
+        if (epoch !== authEpoch) return;
+        if (!response.ok) { if (response.status === 401) { clearSession(); redirectForUser(null); } return; }
+        if (getTokens().refresh !== snapshot.refresh) return;
+        if (String(response.data.id) !== String(authority.user.id)) {
+          clearSession(); return;
+        }
         verifiedUser = authority.user;
         authResolved = true;
         renderSessionPill();
@@ -105,24 +129,29 @@
     return verifyFlight;
   }
 
-  async function establishBrowserSession(username, password) {
+  async function establishBrowserSession(access, refresh) {
     authEpoch++;
-    const initial = await fetch('/api/browser-session/', {cache: 'no-store'});
-    if (!initial.ok) throw new Error('Không thể kiểm tra phiên.');
-    const state = await initial.json();
-    const response = await fetch('/api/browser-session/', {
-      method: 'POST', credentials: 'same-origin',
-      headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf()},
-      body: JSON.stringify({username, password, version: state.version,
-        next: new URL(global.location.href || global.location.origin).searchParams.get('next')})
-    });
-    const linked = await response.json();
-    if (!response.ok) throw new Error(linked.detail || 'Không thể đăng nhập.');
-    authEpoch++;
-    browserVersion = linked.version;
-    verifiedUser = linked.user; authResolved = true; renderSessionPill();
-    if (channel) channel.postMessage('changed');
-    global.location.replace(linked.next);
+    const work = async function () {
+      const initial = await fetch('/api/browser-session/', {cache: 'no-store'});
+      if (!initial.ok) throw new Error('Không thể kiểm tra phiên.');
+      const state = await initial.json();
+      // Pass the explicit login pair; polling never establishes or changes identity.
+      const response = await fetch('/api/browser-session/', {
+        method: 'POST', headers: {'Content-Type': 'application/json',
+          'X-CSRFToken': csrf(), Authorization: 'Bearer ' + access},
+        body: JSON.stringify({refresh: refresh, version: state.version,
+          next: new URL(global.location.href || global.location.origin).searchParams.get('next')})
+      });
+      if (!response.ok) throw new Error('Phiên đã thay đổi hoặc đăng nhập không hợp lệ. Vui lòng thử lại.');
+      const linked = await response.json();
+      authEpoch++;
+      browserVersion = linked.version;
+      setTokens(access, refresh);
+      verifiedUser = linked.user; authResolved = true; renderSessionPill();
+      if (channel) channel.postMessage('changed');
+      global.location.replace(linked.next);
+    };
+    return global.navigator.locks ? global.navigator.locks.request('http-lab-login', work) : work();
   }
 
   function clearNode(node) {
@@ -203,23 +232,10 @@
     return 'badge badge-neutral';
   }
 
-  function redactForDisplay(value) {
-    if (Array.isArray(value)) return value.map(redactForDisplay);
-    if (value && typeof value === 'object') {
-      const clean = {};
-      Object.keys(value).forEach(key => {
-        clean[key] = /password|token|authorization|cookie|secret|^access$|^refresh$|session/i.test(key)
-          ? '[đã che]' : redactForDisplay(value[key]);
-      });
-      return clean;
-    }
-    return value;
-  }
-
   function maskHeadersForDisplay(headers) {
     const masked = {};
     Object.keys(headers || {}).forEach(function (key) {
-      if (/authorization|cookie|token|secret/i.test(key)) {
+      if (key.toLowerCase() === 'authorization') {
         masked[key] = 'Bearer ******** (đã che)';
       } else {
         masked[key] = headers[key];
@@ -229,20 +245,33 @@
   }
 
   async function tryRefreshAccessToken() {
-    const tokens = getTokens();
-    if (!tokens.refresh) return false;
-    const response = await fetch('/api/token/refresh/', {method: 'POST', credentials: 'omit',
-      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({refresh: tokens.refresh})});
-    if (!response.ok) return false;
-    const payload = await response.json();
-    setTokens(payload.access, payload.refresh || tokens.refresh);
-    return true;
+    if (refreshFlight) return refreshFlight;
+    const work = async function () {
+      const tokens = getTokens();
+      if (!tokens.refresh) return false;
+      try {
+        const response = await fetch('/api/token/refresh/', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({refresh: tokens.refresh})
+        });
+        if (!response.ok) return false;
+        const payload = await response.json();
+        if (getTokens().refresh !== tokens.refresh) return false;
+        setTokens(payload.access, payload.refresh || tokens.refresh);
+        return true;
+      } catch (_) { return false; }
+    };
+    refreshFlight = (global.navigator.locks ? global.navigator.locks.request('http-lab-refresh', work) : work())
+      .finally(() => { refreshFlight = null; });
+    return refreshFlight;
   }
 
   async function apiRequest(path, options) {
     const opts = options || {};
     const method = (opts.method || 'GET').toUpperCase();
     const useAuth = opts.auth !== false;
+    const autoRefresh = opts.autoRefresh !== false;
+    const requestRefresh = getTokens().refresh;
     const headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
 
     if (opts.rawBody !== undefined) {
@@ -251,16 +280,14 @@
       headers['Content-Type'] = 'application/json';
     }
 
-    const testing = opts.testing === true || !useAuth || opts.customToken !== undefined;
-    if (testing && useAuth) {
+    if (useAuth) {
       const token = opts.customToken !== undefined ? opts.customToken : getTokens().access;
-      if (token) headers.Authorization = 'Bearer ' + token;
-    } else if (!testing && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-      // Initialize CSRF cookie even when a protected page is the first open tab.
-      if (!csrf()) await fetch('/api/browser-session/', {cache: 'no-store'});
-      headers['X-CSRFToken'] = csrf();
+      if (token) {
+        headers.Authorization = 'Bearer ' + token;
+      }
     }
-    const fetchOptions = {method, headers, credentials: testing ? 'omit' : 'same-origin'};
+
+    const fetchOptions = { method: method, headers: headers };
     if (method !== 'GET' && method !== 'HEAD') {
       if (opts.rawBody !== undefined) {
         fetchOptions.body = opts.rawBody;
@@ -273,6 +300,21 @@
     let response = await fetch(path, fetchOptions);
     let durationMs = Math.max(0, global.performance.now() - started);
 
+    if (response.status === 401 && useAuth && autoRefresh && opts.customToken === undefined && getTokens().refresh === requestRefresh) {
+      const refreshed = await tryRefreshAccessToken();
+      if (refreshed && getTokens().refresh === requestRefresh) {
+        headers.Authorization = 'Bearer ' + getTokens().access;
+        const retryStarted = global.performance.now();
+        response = await fetch(path, fetchOptions);
+        durationMs = Math.max(0, global.performance.now() - retryStarted);
+      }
+    }
+
+    if (response.status === 401 && useAuth && autoRefresh && opts.customToken === undefined && getTokens().refresh === requestRefresh) {
+      // A stale tab cannot revoke a newer authority: DELETE compares its version.
+      await bridge('DELETE', undefined, browserVersion);
+      if (getTokens().refresh === requestRefresh) clearSession();
+    }
     const rawText = await response.text();
     let parsedJson = null;
     if (rawText) {
@@ -334,15 +376,8 @@
       node.hidden = !authResolved || (kind === 'guest' ? !!user : kind === 'staff' ? !(user && user.is_staff) :
         kind === 'super' ? !(user && user.is_staff && user.is_superuser) : !user);
     });
-    const banner = document.getElementById('home-session-banner');
-    if (banner) {
-      const role = user && (user.is_owner ? 'System Owner' : user.is_superuser ? 'Super Admin' : user.is_staff ? 'Admin' : 'User');
-      showAlert(banner, user ? 'success' : 'info', !authResolved ? 'Đang kiểm tra phiên làm việc…' : user
-        ? 'Phiên trình duyệt: ' + user.username + ' (' + role + '). Mở Playground để thực hành với dữ liệu riêng.'
-        : 'Chế độ Khách — xem hướng dẫn cơ bản hoặc đăng nhập để thực hành. JWT Inspector là luồng thử riêng.');
-    }
     dot.classList.toggle('online', !!user);
-    label.textContent = user ? user.username + ' [' + (user.is_owner ? 'System Owner' : user.is_staff && user.is_superuser ? 'Super Admin' : user.is_staff ? 'Admin' : 'User') + ']' : 'Chưa đăng nhập';
+    label.textContent = user ? user.username + ' [' + (user.is_staff && user.is_superuser ? 'Super Admin' : user.is_staff ? 'Admin' : 'User') + ']' : 'Chưa đăng nhập';
     logoutBtn.classList.toggle('hidden', !user);
     let avatar = document.getElementById('nav-avatar');
     if (!avatar) { avatar = createEl('span', {attrs: {id: 'nav-avatar'}}); label.before(avatar); }
@@ -412,7 +447,6 @@
     decodeJwtExpiry: decodeJwtExpiry,
     renderSessionPill: renderSessionPill,
     verifySession: verifySession,
-    redactForDisplay: redactForDisplay,
     establishBrowserSession: establishBrowserSession,
     logout: logout,
   };
