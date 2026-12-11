@@ -1,377 +1,81 @@
 # HTTP Data Processing Lab
 
-**Đề tài: Ứng dụng xử lý dữ liệu trong giao thức HTTP**
+Ứng dụng xử lý dữ liệu trong HTTP bằng Django/DRF/SQLite, chỉ localhost và dữ liệu giả. Bản local hiện tại trên `refactor/http-research`, tiếp tục các thay đổi chưa commit. Không có tài khoản thật hay đăng nhập sản phẩm.
 
-**Phiên bản đề xuất:** v0.4.0
+## Chạy trên Windows
 
-**Năm thực hiện:** 2026
-
-**Nhóm phát triển:** 04 thành viên
-
----
-
-## 1. Giới thiệu
-
-HTTP Data Processing Lab là ứng dụng Web phục vụ nghiên cứu, thực hành và phân tích quá trình xử lý dữ liệu trong giao thức HTTP.
-
-Hệ thống tập trung vào quá trình giao tiếp giữa Client và Server, bao gồm tiếp nhận yêu cầu, phân tích dữ liệu, xác thực, phân quyền, xử lý nghiệp vụ, tạo phản hồi và giám sát hoạt động HTTP.
-
-Quản lý tài khoản người dùng được sử dụng làm nghiệp vụ minh họa cho quá trình xử lý dữ liệu thông qua REST API.
-
-## 2. Mục tiêu
-
-- Tìm hiểu cấu trúc HTTP Request và HTTP Response.
-- Thực hành các phương thức GET, POST, PUT, PATCH và DELETE.
-- Phân tích và kiểm tra dữ liệu JSON.
-- Quan sát mã trạng thái, kích thước và thời gian phản hồi HTTP.
-- Xây dựng cơ chế xác thực và phân quyền.
-- Giám sát hoạt động xử lý HTTP.
-- Thực nghiệm các vấn đề bảo mật trong môi trường cục bộ.
-
-## 3. Chức năng hệ thống
-
-### 3.1. HTTP API
-
-- Xử lý dữ liệu thông qua REST API.
-- Phân tích và kiểm tra dữ liệu JSON.
-- Xử lý Query String.
-- Phân trang, tìm kiếm và lọc dữ liệu.
-- Trả về HTTP Status Code phù hợp.
-- Hỗ trợ nén dữ liệu GZip và xuất CSV tại các API tương ứng.
-
-### 3.2. HTTP Inspector
-
-Công cụ hỗ trợ gửi yêu cầu và quan sát phản hồi HTTP từ các API nội bộ.
-
-- Lựa chọn HTTP Method.
-- Thiết lập Endpoint, Header và Request Body.
-- Gửi và kiểm thử HTTP Request.
-- Hiển thị Response Body.
-- Hiển thị Status Code, Response Time và Response Size.
-- Kiểm thử dữ liệu hợp lệ và không hợp lệ.
-- Che thông tin Authorization khi hiển thị Raw Request.
-
-### 3.3. Authentication & Authorization
-
-- Đăng ký và đăng nhập tài khoản.
-- Xác thực REST API bằng JWT.
-- Làm mới và thu hồi Refresh Token.
-- Phân quyền theo vai trò tài khoản.
-- Kiểm tra quyền truy cập tại Backend.
-- Đồng bộ trạng thái đăng nhập giữa các tab.
-- Đồng bộ danh tính giữa ứng dụng và Django Admin.
-- Giới hạn tần suất yêu cầu đăng nhập API.
-
-### 3.4. Unified Authentication & Django Admin
-
-Hệ thống sử dụng cơ chế xác thực trình duyệt thống nhất giữa ứng dụng chính và Django Admin.
-
-- Super Admin có thể truy cập Django Admin mà không cần nhập lại mật khẩu khi phiên đăng nhập hợp lệ.
-- User và Admin thông thường không có quyền truy cập Django Admin.
-- Không duy trì luồng đăng nhập Django Admin độc lập.
-- Đồng bộ đăng xuất giữa hai khu vực.
-- Thu hồi phiên quản trị cũ khi chuyển đổi tài khoản.
-- Kiểm tra trạng thái và quyền tài khoản tại máy chủ.
-- Duy trì khả năng sử dụng Bearer Token cho REST API và Postman.
-
-### 3.5. HTTP Monitoring
-
-- Ghi nhận metadata của HTTP Request.
-- Thống kê số lượng yêu cầu.
-- Thống kê HTTP Method và Status Code.
-- Theo dõi thời gian xử lý.
-- Tìm kiếm và lọc nhật ký.
-- Xuất dữ liệu thống kê dưới định dạng CSV.
-- Quản lý thời gian và số lượng nhật ký lưu trữ.
-
-Hệ thống không chủ đích lưu Request Body, mật khẩu hoặc Authorization Token trong nhật ký HTTP.
-
-### 3.6. Security Lab
-
-Môi trường thực nghiệm bảo mật phục vụ học tập.
-
-- Thực nghiệm Stored XSS trên dữ liệu giả lập.
-- So sánh chế độ trước và sau khi áp dụng biện pháp phòng chống.
-- Sử dụng HTML escaping và Content Security Policy.
-- Giới hạn môi trường thực nghiệm cục bộ.
-
-Không sử dụng Security Lab để thử nghiệm trên hệ thống bên ngoài hoặc dữ liệu thực tế.
-
-### 3.7. Giao diện người dùng
-
-- Bảng danh mục API.
-- HTTP Inspector.
-- Dashboard Monitoring.
-- Security Lab.
-- Quản lý người dùng.
-- Hồ sơ cá nhân.
-- Cài đặt giao diện.
-- Hỗ trợ chế độ Sáng, Tối và Hệ thống.
-- Sidebar hiển thị theo trạng thái xác thực và quyền tài khoản.
-
-## 4. Phân quyền hệ thống
-
-| Chức năng | Guest | User | Admin | Super Admin |
-|---|:---:|:---:|:---:|:---:|
-| Bảng API | ✓ | ✓ | ✓ | ✓ |
-| Cài đặt giao diện | ✓ | ✓ | ✓ | ✓ |
-| HTTP Inspector | — | ✓ | ✓ | ✓ |
-| Hồ sơ cá nhân | — | ✓ | ✓ | ✓ |
-| Dashboard | — | — | ✓ | ✓ |
-| Quản lý người dùng | — | — | ✓ | ✓ |
-| Security Lab | — | — | ✓ | ✓ |
-| Django Admin | — | — | — | ✓ |
-
-Quyền truy cập phải được kiểm tra tại Backend, không chỉ dựa trên việc ẩn hoặc hiển thị thành phần giao diện.
-
-## 5. Công nghệ sử dụng
-
-| Thành phần | Công nghệ |
-|---|---|
-| Ngôn ngữ Backend | Python 3.12+ |
-| Web Framework | Django 5.2 |
-| REST API | Django REST Framework |
-| Authentication | Simple JWT, Django Session |
-| Authorization | Role-Based Access Control |
-| Frontend | HTML, CSS, JavaScript |
-| Database | SQLite |
-| API Testing | Postman |
-| Version Control | Git, GitHub |
-| Kiến trúc | Modular Monolith |
-
-Phiên bản các thư viện được quản lý trong `requirements.txt`.
-
-## 6. Kiến trúc và cấu trúc mã nguồn
-
-| Thư mục | Chức năng |
-|---|---|
-| `accounts/` | Quản lý tài khoản và dữ liệu người dùng |
-| `authentication/` | Xác thực JWT, phiên trình duyệt và SSO |
-| `config/` | Cấu hình Django và định tuyến |
-| `monitoring/` | Giám sát và thống kê HTTP |
-| `security_lab/` | Thực nghiệm bảo mật |
-| `webui/` | Điều hướng và giao diện Web |
-| `static/` | CSS, JavaScript và tài nguyên tĩnh |
-| `templates/` | Giao diện HTML |
-| `scripts/` | Công cụ hỗ trợ chạy và kiểm thử |
-| `postman/` | Bộ kiểm thử API |
-| `docs/` | Tài liệu kỹ thuật |
-
-Ứng dụng chính và Django Admin sử dụng chung cơ sở dữ liệu SQLite, hệ thống tài khoản và cơ chế xác thực trình duyệt.
-
-## 7. Cài đặt và khởi chạy
-
-### Yêu cầu môi trường
-
-- Python 3.12 trở lên.
-- Git.
-- Node.js nếu chạy kiểm thử JavaScript.
-- Trình duyệt Web hiện đại.
-
-### Bước 1. Clone repository
-
-```bash
-git clone -b develop https://github.com/NguyenThanhTuan-AT/HTTP-Data-Processing-Lab.git
-cd HTTP-Data-Processing-Lab
-```
-
-### Bước 2. Tạo môi trường ảo
-
-```bash
-python -m venv .venv
-```
-
-### Bước 3. Kích hoạt môi trường ảo
-
-Windows — PowerShell:
+Tại thư mục dự án:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+..\.venv\Scripts\python.exe -X utf8 manage.py check
+..\.venv\Scripts\python.exe -X utf8 manage.py migrate --noinput
+..\.venv\Scripts\python.exe -u -X utf8 manage.py runserver 127.0.0.1:8001 --noreload
 ```
 
-Windows — Git Bash:
+Mở http://127.0.0.1:8001/. Cổng bận: chọn cổng khác và giữ 127.0.0.1, không kill process lạ. Dừng đúng terminal server bằng Ctrl+C. Sau cập nhật mã với --noreload cần khởi động lại server; tải lại browser bằng Ctrl+Shift+R sau khi xuất kết quả phiên cần giữ. Môi trường Python đang dùng ở thư mục cha; máy mới có thể tạo .venv trong repo và cài requirements.txt rồi dùng interpreter tương ứng.
 
-```bash
-source .venv/Scripts/activate
-```
+Database sử dụng là **research.sqlite3**, tách khỏi db.sqlite3 cũ. Không migrate DB cũ. Thông tin archive/backup chỉ nằm ở tài liệu vận hành bên dưới, không đưa vào UI người thực hành.
 
-Linux / macOS:
+## Giao diện và đúng bốn nội dung nghiên cứu
 
-```bash
-source .venv/bin/activate
-```
+Sidebar: Tổng quan; Ứng dụng xử lý dữ liệu; nhóm Thực nghiệm gồm Kiểm tra dữ liệu JSON, Định dạng và nén dữ liệu, Bảo mật HTTP; liên kết Kết quả và nhật ký và Cách sử dụng.
 
-### Bước 4. Cài đặt thư viện
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-### Bước 5. Cập nhật cơ sở dữ liệu
-
-```bash
-python manage.py migrate
-```
-
-Migration được sử dụng để đồng bộ cấu trúc cơ sở dữ liệu với mã nguồn. Không cần xóa cơ sở dữ liệu hiện tại khi nâng cấp ứng dụng.
-
-### Bước 6. Tạo tài khoản Super Admin
-
-Chỉ thực hiện nếu chưa có tài khoản Superuser.
-
-```bash
-python manage.py createsuperuser
-```
-
-### Bước 7. Kiểm tra hệ thống
-
-```bash
-python manage.py check
-```
-
-### Bước 8. Khởi động máy chủ
-
-```bash
-python manage.py runserver 127.0.0.1:8000
-```
-
-Truy cập ứng dụng tại:
-
-http://127.0.0.1:8000/
-
-## 8. Đường dẫn ứng dụng
-
-| Đường dẫn | Chức năng |
+| Nội dung | Thao tác |
 |---|---|
-| `/` | Danh mục API |
-| `/login/` | Đăng nhập |
-| `/register/` | Đăng ký |
-| `/inspector/` | HTTP Inspector |
-| `/dashboard/` | Dashboard Monitoring |
-| `/security-lab/` | Security Lab |
-| `/users/` | Quản lý người dùng |
-| `/profile/` | Hồ sơ cá nhân |
-| `/settings/` | Cài đặt |
-| `/admin/` | Django Admin |
+| Methods/CRUD và query | Nằm ngay trong **Ứng dụng xử lý dữ liệu**, một form duy nhất, không còn trang Methods riêng |
+| Kiểm tra dữ liệu JSON | Raw body chỉnh được, mẫu hợp lệ/sai cú pháp/sai kiểu/thiếu trường; đối chiếu Item trước/sau |
+| Định dạng và nén dữ liệu | Cùng dataset JSON/CSV × Không nén/GZip; 1–500 hàng, số byte/tỷ lệ thật |
+| Bảo mật HTTP | Fixture reader/writer; 401/403/200; tối đa 8 request rate; Stored XSS cố định trong sandbox |
 
-## 9. REST API
+Mã TN chỉ còn trong ID nội bộ/bằng chứng kỹ thuật hoặc báo cáo, không hiển thị thành tên menu, tiêu đề hoặc nhóm CSV của UI. Không khôi phục module cũ.
 
-| Method | Endpoint | Chức năng |
-|---|---|---|
-| POST | `/api/user/` | Đăng ký tài khoản |
-| GET | `/api/user/` | Danh sách người dùng |
-| DELETE | `/api/user/{id}/` | Xóa tài khoản theo quyền |
-| POST | `/api/login/` | Đăng nhập |
-| POST | `/api/token/refresh/` | Làm mới Access Token |
-| POST | `/api/logout/` | Đăng xuất |
-| GET | `/api/update-profile/` | Xem hồ sơ |
-| PUT/PATCH | `/api/update-profile/` | Cập nhật hồ sơ |
-| GET | `/api/browser-session/` | Kiểm tra phiên trình duyệt |
-| GET | `/api/monitoring/logs/` | Nhật ký HTTP |
-| GET | `/api/monitoring/logs/export/` | Xuất nhật ký CSV |
+POST `/api/research/items/` với `{"name":"Mẫu HTTP","quantity":2}` trả 201 và ID thật. GET `/api/research/items/ID/`, PUT đủ name/quantity, PATCH `{"quantity":7}`, DELETE cùng ID trả 200 với JSON {"message":"Đã xóa bản ghi thành công.","id":ID}. ID không tồn tại trả 404; GET danh sách rỗng vẫn 200. Query mẫu: `/api/research/items/?q=HTTP&min_quantity=2`. Name 1–80 ký tự, quantity nguyên 0–1000, tối đa 200 Item giả. Không sửa/xóa Item không thuộc lượt thực hành của mình.
 
-Các Endpoint được bảo vệ yêu cầu thông tin xác thực và quyền truy cập phù hợp.
+Đổi Method nạp mẫu endpoint/headers/body của Method mới; Đặt lại giữ Method đang chọn. ID tự điền chỉ là gợi ý từ response, luôn đối chiếu ID của mình. GET/DELETE khóa body. Đặt lại mọi form chỉ khôi phục đầu vào, không gửi request hoặc xóa DB/log/lịch sử kết quả. Đầu vào request đang chạy được chụp lúc bấm gửi để reset không thay đổi lượt đang chạy.
 
-Chi tiết tham khảo tại `docs/API_CONTRACT.md`.
+## Request thật, phạm vi và Inspector
 
-## 10. Kiểm thử
+Cho gửi mọi root-relative path an toàn trong `/api/research/`, kể cả chưa tồn tại: `/api/research/not-found/` trả 404 routing HTML thật, ID thiếu trả 404 JSON, method không hỗ trợ trả 405. Ngoài namespace (`/api/hhhh/i`), URL tuyệt đối, //host, backslash, encoded pathname, traversal, admin hoặc đường dẫn vượt phạm vi sau chuẩn hóa bị chặn trước fetch. Query vẫn được URL-encode bình thường. Không proxy tới ngoài máy; fetch không theo redirect.
 
-Kiểm tra cấu hình Django:
+Headers JSON và raw body có cảnh báo nhưng vẫn gửi khi cố ý thử lỗi. Headers không chuyển được thành HTTP headers gửi nguyên văn tới `/api/research/headers/validate/` để server trả lỗi thật, **API đích chưa chạy**. Khi Headers hợp lệ, body được gửi trực tiếp nguyên văn tới API: parsing/validation có thể 400, media type sai 415. Client chặn/lỗi mạng không có HTTP status; Inspector xóa response cũ để không nhầm lượt.
 
-```bash
-python manage.py check
+Request đã gửi ghi headers do Lab cấu hình và body; Host/Cookie/Content-Length/Accept-Encoding và các header browser tự quản không quan sát đầy đủ. Response đã nhận dùng textContent, không thực thi HTML. Body là nội dung backend trả về; JSON dễ đọc chỉ đổi whitespace, giữ nguyên token/số lớn, bỏ tích để xem nguyên văn. Không có khung frontend tự báo thành công/lỗi nghiệp vụ hoặc dự đoán request sau. Chỉ request được che một số trường nhạy cảm; response không bị sửa/che. Chỉ dùng dữ liệu giả.
+
+Latency browser gồm đọc body; server ms kết thúc trước ghi Event. Browser bytes là decoded. Dataset có X-Lab-Encoded-Bytes/Content-Length là entity body, X-Lab-Uncompressed-Bytes là trước nén; tiết kiệm `(1 − encoded/decoded) × 100%`. Không gồm HTTP headers/TCP/TLS, không kết luận benchmark tổng quát từ một lượt local.
+
+## Bảo mật và nhật ký
+
+lab-reader/lab-writer là danh tính giả công khai. Probe: thiếu/sai 401, reader thiếu quyền 403, writer 200. Rate 5 trong cửa sổ cache 60 giây/danh tính, tối đa 8 request tuần tự mỗi lần UI; chạy lại sớm có thể 429 sớm. Cache chỉ trong tiến trình.
+
+Stored XSS chỉ lưu fixture script cố định vào SQLite, đọc lại ở hai iframe; lời nhắn tự nhập luôn escape. Sandbox allow-scripts không allow-same-origin, CSP chặn mạng/form. PASS cần message từ đúng hai iframe: trước true/sau false. Không nhận HTML/script tùy ý.
+
+Kết quả và nhật ký tái dùng phần có sẵn, giữ 500 Event, UI 30 dòng, bao gồm 404 routing. Chỉ metadata, không query/headers/body/credentials; đọc log không tự ghi Event. Request bị LocalOnly chặn trước lớp đo không có Event. JSON lỗi không đổi Item nhưng Event vẫn tăng; thao tác đồng thời làm giảm độ tin cậy đối chiếu.
+
+Xuất kết quả CSV tải các kết quả JSON/nén/bảo mật trong phiên; CRUD thủ công dùng ảnh/log hoặc script cô lập, không tự tích lũy vào CSV kết quả UI. Tải log CSV lấy snapshot Event. Reload mất kết quả phiên, không mất Item. Bảng nén giữ 20 lượt gần nhất; CSV phiên giữ các lượt đã tích lũy.
+
+## Kiểm chứng trên database cô lập
+
+```powershell
+..\.venv\Scripts\python.exe -X utf8 manage.py test --noinput
+..\.venv\Scripts\python.exe -X utf8 manage.py makemigrations --check --dry-run
+node --check research/static/research.js
+node scripts/test_research_ui.cjs
+..\.venv\Scripts\python.exe -u -X utf8 scripts/run_isolated_lab.py --port 8016
 ```
 
-Kiểm tra tính đồng bộ của migration:
+Launcher tạo database **mới** dưới .verification và in đường dẫn. Mở http://127.0.0.1:8016/ cho UI/XSS. Chỉ tiến trình cô lập có marker database và route redirect cố định phục vụ kiểm chứng; không có route redirect đó trong bản sử dụng.
 
-```bash
-python manage.py makemigrations --check --dry-run
+Ở terminal khác, thay đúng tên DB vừa được in:
+
+```powershell
+..\.venv\Scripts\python.exe -X utf8 scripts/run_experiments.py --port 8016 --isolated-db .verification/isolated-YYYYMMDD-HHMMSS-xxxxxx.sqlite3 --output .verification/my-run.csv
 ```
 
-Chạy toàn bộ kiểm thử Backend:
+Script từ chối chạy nếu DB không nằm trong .verification, không có tên isolated-* hoặc marker server không khớp. Script tạo/xóa Item giả, cập nhật fixture và tiêu thụ rate; chỉ chạy trên server cô lập. Không chạy bộ thực nghiệm này trên DB đang sử dụng. Đổi output để giữ từng lượt. Thêm --dataset-count 17 --dataset-name "Tùy chỉnh" --dataset-quantity 9 để đổi dataset. Kiểm chứng XSS thực thi cần browser, không thể kết luận từ Python.
 
-```bash
-python manage.py test --noinput
-```
+[API](docs/API.md) · [Hướng dẫn thực hành](docs/HUONG_DAN_THUC_HANH_20261211.md) · [Biên bản kiểm chứng mới](docs/VERIFICATION.md) · [Hướng dẫn báo cáo](docs/REPORT_GUIDE.md).
 
-Kiểm thử logic xác thực giao diện:
+## Bản cũ và dữ liệu riêng
 
-```bash
-node scripts/test_auth_ui.cjs
-```
+Bản cũ đầy đủ ở nhánh archive và thư mục Backup độc lập. Database cũ, .local-secret, ignored/untracked còn riêng trên máy và đã được sao lưu; không đưa lên GitHub. Không đổi nhánh trong working tree có thay đổi nghiên cứu chưa lưu. Dùng bản backup độc lập để chạy/phát triển bản cũ, backup database trước khi nâng cấp và không cho hai server dùng chung DB. Môi trường Python ở thư mục cha được dùng chung, không nằm trong bản sao repo.
 
-Kiểm thử API bằng bộ Postman Collection trong thư mục `postman/`.
-
-Các nhóm kiểm thử bao gồm:
-
-- Authentication.
-- Authorization.
-- Browser Session.
-- Django Admin SSO.
-- API Processing.
-- HTTP Monitoring.
-- Security Lab.
-- Web UI.
-
-## 11. Bảo mật và giới hạn triển khai
-
-- Kiểm tra quyền truy cập tại máy chủ.
-- Xác thực JWT và quản lý phiên đăng nhập.
-- Bảo vệ yêu cầu thay đổi dữ liệu bằng CSRF đối với các luồng sử dụng cookie.
-- Sử dụng cookie xác thực HttpOnly.
-- Giới hạn tần suất yêu cầu đăng nhập API.
-- Sử dụng HTTP Security Headers.
-- Không lưu thông tin xác thực nhạy cảm trong nhật ký HTTP.
-- Không đưa cơ sở dữ liệu, khóa bí mật hoặc mật khẩu lên repository.
-
-Dự án được thiết kế phục vụ học tập và thực nghiệm cục bộ. Không sử dụng Django Development Server để triển khai production.
-
-## 12. Quy trình phát triển
-
-| Nhánh | Mục đích |
-|---|---|
-| `main` | Phiên bản ổn định |
-| `develop` | Tích hợp và kiểm thử |
-| `feature/backend` | Phát triển Backend |
-| `feature/frontend` | Phát triển giao diện |
-| `feature/security` | Xác thực và bảo mật |
-| `feature/monitoring` | Giám sát và kiểm thử |
-
-Các thay đổi cần được kiểm thử trước khi tích hợp vào nhánh `develop`.
-
-Không commit các file:
-
-- `.env`
-- `.local-secret`
-- `.venv/`
-- `*.sqlite3`
-- Các bản sao lưu cơ sở dữ liệu.
-- Token, mật khẩu và khóa bí mật.
-
-## 13. Tài liệu kỹ thuật
-
-- [Phạm vi dự án](docs/PROJECT_CONTEXT.md)
-- [Kiến trúc hệ thống](docs/ARCHITECTURE.md)
-- [API Contract](docs/API_CONTRACT.md)
-- [Cơ sở dữ liệu](docs/DATABASE_SCHEMA.md)
-- [Kế hoạch kiểm thử](docs/TEST_PLAN.md)
-- [Trạng thái dự án](docs/INITIALIZATION_STATUS.md)
-- [Lịch sử thay đổi](docs/CHANGELOG.md)
-- [Tài liệu nội bộ](docs/internal/README.md)
-
-## 14. Lịch sử phát triển
-
-| Phiên bản | Nội dung |
-|---|---|
-| v0.1.0 | Khởi tạo kiến trúc và mã nguồn |
-| v0.2.0 | Tích hợp các chức năng MVP |
-| v0.3.0 | Nâng cấp xử lý HTTP, Monitoring và Security Lab |
-| v0.4.0 (đề xuất) | Hoàn thiện xác thực, phân quyền, SSO và Django Admin |
-
----
-
-**HTTP Data Processing Lab**
-
-Học viện Kỹ thuật Mật mã — 2026
-
-Dự án phục vụ mục đích học tập, nghiên cứu và thực nghiệm giao thức HTTP.
