@@ -11,3 +11,6 @@ class BrowserIdentity(models.Model):
     auth_hash = models.CharField(max_length=128, blank=True)
     privileges = models.CharField(max_length=16, blank=True)
     admin_session = models.CharField(max_length=40, blank=True)
+
+    user = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.CASCADE)
+    expires_at = models.DateTimeField(null=True, blank=True)

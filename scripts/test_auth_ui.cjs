@@ -12,11 +12,16 @@ function response(status, data) {
   return {status, ok: status === 200, statusText: '', headers: {forEach() {}},
     json: async () => data, text: async () => JSON.stringify(data)};
 }
+let requests = [];
 async function fetchMock(path, options = {}) {
+  requests.push({path, ...options});
   if (path === '/api/browser-session/') {
     if (options.method === 'POST') {
       exchanges++;
-      assert.equal(JSON.parse(options.body).version, version);
+      const body = JSON.parse(options.body);
+      assert.equal(body.version, version);
+      assert.equal(body.password, 'fixture-password');
+      assert.equal(options.headers.Authorization, undefined);
       version++;
     }
     if (options.method === 'DELETE') {
@@ -25,19 +30,15 @@ async function fetchMock(path, options = {}) {
     }
     return response(200, {user, version, next: '/profile/'});
   }
-  if (path === '/api/token/refresh/') {
-    refreshes++;
-    if (failRefresh) return response(401, {});
-    await new Promise(resolve => setTimeout(resolve, 10));
-    return response(200, {access: 'fresh'});
-  }
-  return options.headers.Authorization === 'Bearer fresh' ? response(200, user) : response(401, {});
+  if (path === '/api/token/refresh/') { refreshes++; return response(401, {}); }
+  if (options.credentials === 'omit') return response(options.headers.Authorization === 'Bearer fresh' ? 200 : 401, {});
+  return response(user ? 200 : 401, user);
 }
 function tab() {
   const listeners = {};
   const nodes = new Map();
   function node() { return {classList: {add() {}, remove() {}, toggle() {}}, before() {}, appendChild() {}, setAttribute() {}, addEventListener() {}, textContent: '', firstChild: null}; }
-  ['nav-session-dot', 'nav-session-label', 'nav-logout-btn', 'nav-avatar'].forEach(key => nodes.set(key, node()));
+  ['nav-session-dot', 'nav-session-label', 'nav-logout-btn', 'nav-avatar', 'home-session-banner'].forEach(key => nodes.set(key, node()));
   const nav = ['guest', 'user', 'staff', 'super'].map(kind => ({dataset: {authNav: kind}, hidden: true}));
   const document = {cookie: 'csrftoken=test', getElementById: id => nodes.get(id),
     createElement: node, querySelectorAll: selector => selector === '[data-auth-nav]' ? nav : [],
@@ -50,7 +51,7 @@ function tab() {
     setInterval() {}};
   vm.runInNewContext(source, {window, document, fetch: fetchMock, URL, console});
   listeners.DOMContentLoaded();
-  return {window, app: window.HttpLab, nav, listeners};
+  return {window, app: window.HttpLab, nav, listeners, nodes};
 }
 (async () => {
   const a = tab();
@@ -58,34 +59,44 @@ function tab() {
   assert.equal(a.app.getCachedUser(), null);
   a.app.renderSessionPill();
   assert(a.nav.every(n => n.hidden), 'conditional links stay hidden until verified');
-  a.app.setTokens('expired', 'refresh');
-  await Promise.all(Array.from({length: 8}, () => a.app.apiRequest('/api/update-profile/')));
-  assert.equal(refreshes, 1, 'concurrent requests share one refresh');
+  a.app.setTokens('fresh', 'experimental-refresh');
+  await a.app.apiRequest('/api/update-profile/');
+  assert.equal(requests.at(-1).headers.Authorization, undefined);
+  assert.equal(requests.at(-1).credentials, 'same-origin');
+  await a.app.apiRequest('/api/update-profile/', {method:'PATCH', body:{fullname:'safe'}});
+  assert.equal(requests.at(-1).headers['X-CSRFToken'], 'test');
+  assert.equal(storage.get('http_lab_access_token'), undefined);
+  assert.equal(storage.get('http_lab_refresh_token'), undefined);
   await a.app.verifySession();
   assert.equal(a.app.getCachedUser().username, 'verified');
+  assert.match(a.nodes.get('home-session-banner').textContent, /verified \(User\)/);
+  assert.doesNotMatch(a.nodes.get('home-session-banner').textContent, /Khách/);
   assert.deepEqual(a.nav.map(n => n.hidden), [true, false, true, true]);
-  user = {id: 1, username: 'verified', is_staff: true, is_superuser: true};
+  user = {id:1, username:'owner', is_owner:true, is_staff:true, is_superuser:true};
   await a.app.verifySession();
   assert.deepEqual(a.nav.map(n => n.hidden), [true, false, false, false]);
+  assert.match(a.nodes.get('home-session-banner').textContent, /owner \(System Owner\)/);
   const b = tab();
   await b.app.verifySession();
-  assert.equal(b.app.getCachedUser().is_superuser, true);
-  assert.equal(exchanges, 0, 'polling never re-establishes a JWT identity');
-  user = null; version++; // Server-side admin logout, with stale JWTs still stored.
-  b.listeners.storage({key: 'http_lab_refresh_token'});
+  assert.equal(b.app.getCachedUser().is_owner, true);
+  assert.equal(exchanges, 0);
+  assert.equal(b.app.getTokens().access, '', 'new port/tab needs no web JWT');
+  const before = version;
+  await b.app.apiRequest('/api/update-profile/', {auth:false, testing:true});
+  assert.equal(requests.at(-1).credentials, 'omit');
+  assert.equal(requests.at(-1).headers.Authorization, undefined);
+  await b.app.apiRequest('/api/update-profile/', {testing:true, customToken:'invalid.jwt'});
+  assert.equal(requests.at(-1).credentials, 'omit');
+  assert.equal(version, before, 'test failures never revoke web identity');
+  assert.equal(refreshes, 0, 'test failures never refresh automatically');
+  user = null; version++;
   await b.app.verifySession();
   assert.equal(b.app.getCachedUser(), null);
-  assert.deepEqual(b.nav.map(n => n.hidden), [false, true, true, true]);
-  user = {id: 2, username: 'new-owner', is_staff: true, is_superuser: true};
-  await b.app.establishBrowserSession('fresh', 'new-refresh');
-  assert.equal(exchanges, 1, 'only explicit login exchanges credentials');
+  assert.deepEqual(b.nav.map(n => n.hidden), [false,true,true,true]);
+  user = {id:2,username:'next',is_staff:true,is_superuser:true};
+  await b.app.establishBrowserSession('next', 'fixture-password');
+  assert.equal(exchanges, 1);
   assert.equal(b.window.location.redirect, '/profile/');
-  await b.app.verifySession();
-  b.app.setTokens('expired', 'new-refresh');
-  failRefresh = true;
-  await b.app.apiRequest('/api/update-profile/');
-  assert.equal(user, null, 'unrefreshable access token revokes server browser identity');
-  assert.equal(b.app.getTokens().refresh, '');
   user = {id: 3, username: 'admin-tab', is_active: true, is_staff: true, is_superuser: true};
   const adminListeners = {};
   const adminWindow = {location: {replace(path) {this.redirect = path;}},
@@ -114,5 +125,13 @@ function tab() {
   await adminSwitchListeners.focus();
   assert.equal(adminSwitchWindow.location.redirect, '/profile/',
     'open admin tab redirects to /profile/ when switched to non-superuser');
-  console.log('PASS: untrusted cache, refresh concurrency, server authority, admin logout across tabs, explicit exchange, refresh failure revocation');
+  const redacted = b.app.redactForDisplay({access:'synthetic-access',refresh:'synthetic-refresh', password:'synthetic-password',
+    nested:{'Set-Cookie':'synthetic-cookie',name:'demo'}, items:[{token:'synthetic-token'}]});
+  assert.equal(redacted.access,'[đã che]');
+  assert.equal(redacted.refresh,'[đã che]');
+  assert.equal(redacted.password,'[đã che]');
+  assert.equal(redacted.nested['Set-Cookie'],'[đã che]');
+  assert.equal(redacted.nested.name,'demo');
+  assert.equal(redacted.items[0].token,'[đã che]');
+  console.log('PASS: cookie web auth, CSRF, memory-only test JWT, credentials omitted in Inspector, no automatic refresh/revoke, server polling, admin logout/switch');
 })().catch(error => {console.error(error); process.exitCode = 1;});

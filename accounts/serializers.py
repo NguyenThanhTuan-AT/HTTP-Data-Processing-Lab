@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from .models import User
@@ -6,8 +7,8 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'fullname', 'avatar', 'cover_image', 'is_staff', 'is_superuser', 'is_active']
-        read_only_fields = ['id', 'username', 'is_staff', 'is_superuser', 'is_active']
+        fields = ['id', 'username', 'email', 'fullname', 'avatar', 'cover_image', 'is_staff', 'is_superuser', 'is_active', 'is_owner']
+        read_only_fields = ['id', 'username', 'is_staff', 'is_superuser', 'is_active', 'is_owner']
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
@@ -22,5 +23,9 @@ class RegistrationSerializer(serializers.ModelSerializer):
         validate_password(attrs['password'], User(**{k: v for k, v in attrs.items() if k != 'password'}))
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+        from .policy import audit
+        user = User.objects.create_user(**validated_data)
+        audit(None, user, 'account.register')
+        return user

@@ -34,7 +34,7 @@
       HttpLab.setCachedUser(user);
       renderAvatar(user);
       document.getElementById('profile-display-name').textContent = user.fullname || user.username;
-      document.getElementById('profile-display-role').textContent = (user.is_staff && user.is_superuser)
+      document.getElementById('profile-display-role').textContent = user.is_owner ? 'Chủ sở hữu hệ thống (System Owner)' : (user.is_staff && user.is_superuser)
         ? 'Quản trị tối cao (Super Admin)'
         : (user.is_staff ? 'Quản trị viên (Admin)' : 'Người dùng thường (User)');
       document.getElementById('prof-id').value = user.id;
@@ -50,13 +50,6 @@
     }
 
     async function loadProfile() {
-      const tokens = HttpLab.getTokens();
-      if (!tokens.access) {
-        contentBox.classList.add('hidden');
-        unauthBox.classList.remove('hidden');
-        HttpLab.showAlert(alertBox, 'warning', 'Chưa có JWT Access Token. Vui lòng đăng nhập.');
-        return;
-      }
 
       try {
         const res = await HttpLab.apiRequest('/api/update-profile/', { method: 'GET' });

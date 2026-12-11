@@ -81,8 +81,8 @@ def lab_reset(request):
 @xframe_options_sameorigin
 def lab_render(request):
     """Render synthetic LabEntry records in patched (default) or local-only vulnerable mode."""
-    user = browser_user(request) if not request.META.get('HTTP_AUTHORIZATION') else None
-    if request.META.get('HTTP_AUTHORIZATION'):
+    user = browser_user(request) if 'HTTP_AUTHORIZATION' not in request.META else None
+    if 'HTTP_AUTHORIZATION' in request.META:
         try:
             result = JWTAuthentication().authenticate(request)
             user = result[0] if result else None

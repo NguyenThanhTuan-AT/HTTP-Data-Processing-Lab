@@ -1,5 +1,9 @@
 # Kiểm thử và minh chứng
 
+MVP v0.5.0 ngày 10/12/2026: full **84/84 PASS**, gồm 75 baseline và 9 test mới tại `security_lab/test_practice.py`; HTTP loopback và migration copy cũng PASS. [Biên bản, file sửa, lệnh kiểm thử và giới hạn](MVP_VERIFICATION.md). Không đồng nhất HTTP smoke với kiểm thử trình duyệt thật.
+
+Cập nhật v0.4.1 cục bộ: [thiết kế và nâng cấp](V0_4_1_SECURITY.md), [kiểm chứng thực tế](V0_4_1_VERIFICATION.md). Đây là bản sửa chưa commit/push; các mốc v0.4.0/58 test bên dưới ghi nhận baseline lịch sử.
+
 | ID | Trường hợp | Mong đợi |
 |---|---|---|
 | TC01 | đăng ký hợp lệ | 201, password không trả |

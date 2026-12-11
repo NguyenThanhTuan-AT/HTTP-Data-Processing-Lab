@@ -1,5 +1,7 @@
 # Trạng thái dự án
 
+Cập nhật v0.4.1 cục bộ: [thiết kế và nâng cấp](V0_4_1_SECURITY.md), [kiểm chứng thực tế](V0_4_1_VERIFICATION.md). Đây là bản sửa chưa commit/push; các mốc v0.4.0/58 test bên dưới ghi nhận baseline lịch sử.
+
 Ngày cập nhật: 06/12/2026. Phiên bản tích hợp hiện tại trên `develop`: `v0.4.0` (đã bao gồm các bản vá gia cố bảo mật và giao diện).
 
 ## Hiện trạng mã nguồn
