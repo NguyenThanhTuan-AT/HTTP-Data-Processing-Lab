@@ -76,7 +76,7 @@ class MonitoringRetentionAndResilienceTests(TestCase):
         invalid_status = self.client.get('/api/monitoring/logs/?status_code=abc')
         self.assertEqual(invalid_status.status_code, 400)
 
-        csv_res = self.client.get('/api/monitoring/logs/export/?method=POST', HTTP_ACCEPT='text/csv')
+        csv_res = self.client.get('/api/monitoring/logs/export/?method=POST')
         self.assertEqual(csv_res.status_code, 200)
         self.assertIn('text/csv', csv_res.get('Content-Type', ''))
         self.assertIn('attachment; filename="http_logs.csv"', csv_res.get('Content-Disposition', ''))
@@ -88,9 +88,3 @@ class MonitoringRetentionAndResilienceTests(TestCase):
         gzip_res = self.client.get('/', HTTP_ACCEPT_ENCODING='gzip')
         self.assertEqual(gzip_res.status_code, 200)
         self.assertEqual(gzip_res.get('Content-Encoding'), 'gzip')
-
-    def test_csv_accept_does_not_bypass_permissions(self):
-        self.client.credentials()
-        self.assertEqual(self.client.get('/api/monitoring/logs/export/', HTTP_ACCEPT='text/csv').status_code, 401)
-        self.auth_as(self.user)
-        self.assertEqual(self.client.get('/api/monitoring/logs/export/', HTTP_ACCEPT='text/csv').status_code, 403)

@@ -1,6 +1,4 @@
 import csv
-from io import StringIO
-from rest_framework.renderers import BaseRenderer, JSONRenderer
 from django.http import HttpResponse
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import ValidationError
@@ -57,23 +55,7 @@ class LogsView(generics.ListAPIView):
         return _filter_logs_queryset(self.request)
 
 
-class CsvErrorRenderer(BaseRenderer):
-    """Negotiate CSV Accept headers; successful exports use HttpResponse below."""
-    media_type = 'text/csv'
-    format = 'csv'
-    charset = 'utf-8'
-
-    def render(self, data, accepted_media_type=None, renderer_context=None):
-        output = StringIO()
-        writer = csv.writer(output)
-        writer.writerow(['field', 'detail'])
-        for key, value in (data or {}).items():
-            writer.writerow([_sanitize_csv_cell(key), _sanitize_csv_cell(value)])
-        return output.getvalue()
-
-
 class ExportLogsCsvView(APIView):
-    renderer_classes = [JSONRenderer, CsvErrorRenderer]
     permission_classes = [IsAdminUser]
 
     def get(self, request):

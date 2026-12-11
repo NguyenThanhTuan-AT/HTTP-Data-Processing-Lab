@@ -2,30 +2,11 @@
 
 **Đề tài: Ứng dụng xử lý dữ liệu trong giao thức HTTP**
 
-**Phiên bản mã nguồn cục bộ:** Mức 1/2 (local, chưa commit) — v0.5.0 MVP — User Playground & Learning Lab, kế thừa Unified Authentication & Hierarchical RBAC
+**Phiên bản đề xuất:** v0.4.0
 
 **Năm thực hiện:** 2026
 
 **Nhóm phát triển:** 04 thành viên
-
-**Kiểm thử trình duyệt năm role:** xem [ma trận UI, lỗi đã sửa và giới hạn xác nhận](docs/BROWSER_ROLE_VERIFICATION.md). Sau cập nhật hãy khởi động lại server đang quản lý và Ctrl+F5 để tránh cache template cũ.
-
-**Kiểm chứng bổ sung Mức 1/2:** xem [checklist trước/sau, ma trận quyền, file thay đổi và kết quả thực tế](docs/LEVEL2_VERIFICATION.md). Guest có giới thiệu/hướng dẫn; XSS có kiểm chứng trước/sau trong iframe cô lập; audit bảo mật tách khỏi status HTTP; Inspector che bí mật.
-
-**MVP thực hành mới:** đăng nhập rồi mở `/playground/`. User và các cấp quản trị dùng dữ liệu giả riêng, GET/POST/PUT/PATCH/DELETE, JSON/query/header/body, response status/headers/body/time, lịch sử metadata cá nhân, fuzzing 6 ca, security 4 ca và tải nhỏ 8 request. Admin có giám sát kết quả ngay trong trang; Dashboard hiện tại vẫn thống kê request tổng thể. Không có URL ngoài hoặc LMS riêng. Đọc [chức năng, giới hạn và migration](docs/MVP_PRACTICE.md) cùng [biên bản kiểm thử và danh sách file sửa](docs/MVP_VERIFICATION.md).
-
-Chạy trên Windows từ thư mục repo (Python/dependencies đã có ở `../.venv`):
-
-```powershell
-..\.venv\Scripts\python.exe -X utf8 scripts/backup_sqlite.py --output .verification/pre-mvp-local.sqlite3
-..\.venv\Scripts\python.exe manage.py migrate --plan
-..\.venv\Scripts\python.exe manage.py migrate --noinput
-..\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
-```
-
-Tạo thư mục `.verification` trước nếu chưa có. Backup dùng tên mới, không ghi đè bản có sẵn. Với database mới hoàn toàn, bỏ bước backup. Nếu dùng môi trường Python khác, thay đường dẫn interpreter và cài `requirements.txt`. Cổng 8000 đang bận thì chọn 8001; không dừng server của thành viên khác. Checkout này đã được backup và áp dụng migration thực hành ngày 10/12/2026; không tự tạo tài khoản/Owner hoặc xóa dữ liệu cũ.
-
-**Nâng cấp từ v0.4.0:** đọc [hướng dẫn backup, migrate và chọn System Owner](docs/V0_4_1_SECURITY.md) trước khi chạy. Không tự chọn Owner cho tài khoản cũ. Web dùng cookie HttpOnly + CSRF; JWT Inspector/Postman là luồng riêng. [Kết quả kiểm chứng cục bộ](docs/V0_4_1_VERIFICATION.md).
 
 ---
 
@@ -73,7 +54,7 @@ Công cụ hỗ trợ gửi yêu cầu và quan sát phản hồi HTTP từ các
 ### 3.3. Authentication & Authorization
 
 - Đăng ký và đăng nhập tài khoản.
-- Web xác thực bằng BrowserIdentity cookie HttpOnly + CSRF; Inspector/Postman dùng JWT độc lập.
+- Xác thực REST API bằng JWT.
 - Làm mới và thu hồi Refresh Token.
 - Phân quyền theo vai trò tài khoản.
 - Kiểm tra quyền truy cập tại Backend.
@@ -130,18 +111,16 @@ Không sử dụng Security Lab để thử nghiệm trên hệ thống bên ngo
 
 ## 4. Phân quyền hệ thống
 
-| Chức năng | Guest | User | Admin | Super Admin  Owner |
-|---|:---:|:---:|:---:|:---::---:|
-| Bảng API | ✓ | ✓ | ✓ | ✓  ✓ |
-| Cài đặt giao diện | ✓ | ✓ | ✓ | ✓  ✓ |
-| HTTP Inspector | — | ✓ | ✓ | ✓  ✓ |
-| Hồ sơ cá nhân | — | ✓ | ✓ | ✓  ✓ |
-| Dashboard | — | — | ✓ | ✓  ✓ |
-| Quản lý người dùng | — | — | ✓ | ✓  ✓ |
-| Security Lab | — | — | ✓ | ✓  ✓ |
-| Django Admin | — | — | — | ✓  ✓ |
-
-Quản trị tài khoản khác yêu cầu actor cao hơn target và cấp gán mới thấp hơn actor. Chỉ Owner được cấp/thu hồi Super Admin. Không self-delete/disable/demote; API vẫn không xóa tài khoản quản trị.
+| Chức năng | Guest | User | Admin | Super Admin |
+|---|:---:|:---:|:---:|:---:|
+| Bảng API | ✓ | ✓ | ✓ | ✓ |
+| Cài đặt giao diện | ✓ | ✓ | ✓ | ✓ |
+| HTTP Inspector | — | ✓ | ✓ | ✓ |
+| Hồ sơ cá nhân | — | ✓ | ✓ | ✓ |
+| Dashboard | — | — | ✓ | ✓ |
+| Quản lý người dùng | — | — | ✓ | ✓ |
+| Security Lab | — | — | ✓ | ✓ |
+| Django Admin | — | — | — | ✓ |
 
 Quyền truy cập phải được kiểm tra tại Backend, không chỉ dựa trên việc ẩn hoặc hiển thị thành phần giao diện.
 
@@ -230,8 +209,6 @@ python -m pip install -r requirements.txt
 
 ### Bước 5. Cập nhật cơ sở dữ liệu
 
-Với database đã có, dừng server rồi chạy `python scripts/backup_sqlite.py --output db.pre-v041.sqlite3` trước migration; script từ chối ghi đè backup.
-
 ```bash
 python manage.py migrate
 ```
@@ -245,14 +222,6 @@ Chỉ thực hiện nếu chưa có tài khoản Superuser.
 ```bash
 python manage.py createsuperuser
 ```
-
-Chọn System Owner tường minh (thay `USERNAME` bằng tài khoản đích thật):
-
-```bash
-python manage.py provision_owner USERNAME --mode initial --confirm USERNAME
-```
-
-Không có Owner thì các Super Admin hiện có vẫn đăng nhập được nhưng không được quản trị ngang cấp/cấp Super Admin; dùng lệnh trên để provision. Chuyển giao/khôi phục qua lệnh local trong [hướng dẫn v0.4.1](docs/V0_4_1_SECURITY.md).
 
 ### Bước 7. Kiểm tra hệ thống
 
@@ -406,25 +375,3 @@ Không commit các file:
 Học viện Kỹ thuật Mật mã — 2026
 
 Dự án phục vụ mục đích học tập, nghiên cứu và thực nghiệm giao thức HTTP.
-
-
-## Giao diện và hướng dẫn sử dụng (10/12/2026)
-
-- Bắt đầu tại `/`, sau đó đọc `/guide/`. Hướng dẫn chi tiết: [USER_GUIDE](docs/USER_GUIDE.md).
-- Menu Giao thức HTTP: `/playground/`, `/inspector/`, `/fuzzing/`.
-- Menu Bảo mật HTTP: `/xss/stored/`, `/xss/reflected/`, `/rate-limiting/`, `/access-control/`.
-- Lịch sử metadata cá nhân: `/history/`, có bộ lọc loại và PASS/FAIL/HTTP 4xx.
-- Quản trị theo quyền: Dashboard, `/monitoring/requests/`, `/monitoring/security/`, Người dùng; Django Admin tiếp tục theo RBAC hiện có.
-- Trang chủ độc lập với danh mục API. Danh mục nằm trong Inspector; Inspector chỉ quan sát các request do công cụ gửi, không bắt toàn bộ lưu lượng mạng.
-- Các trang bài học tái sử dụng engine thực hành hiện có, không bổ sung backend API hay migration. XSS tiếp tục dùng iframe sandbox, rate/fuzzing tiếp tục giới hạn hiện có.
-- Nếu server đang chạy với template cache, khởi động lại **server của bạn** để tải template mới. Không dừng server của teammate.
-
-Chạy Windows từ thư mục repo, dùng môi trường đã có ở thư mục cha:
-
-```powershell
-..\.venv\Scripts\python.exe manage.py check
-..\.venv\Scripts\python.exe manage.py migrate --plan
-..\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
-```
-
-Đọc [báo cáo triển khai và kiểm thử giao diện](docs/UI_REDESIGN_VERIFICATION.md) để biết file sửa, kết quả thực tế và giới hạn kiểm chứng. Không có commit, push hoặc PR tự động.

@@ -7,23 +7,22 @@
   </div>
 </header>
 
-<section class="card learning-intro"><h2>Tổng quan</h2><p>Inspector là công cụ gửi yêu cầu đến danh mục API nội bộ rồi trình bày request/response. Công cụ chỉ thấy những yêu cầu bạn gửi tại đây, không bắt toàn bộ lưu lượng mạng của máy hay trình duyệt. Playground dùng dữ liệu giả; Inspector có thể gọi API tài khoản và quản trị thật, vì vậy hãy đọc mô tả trước khi gửi.</p><h2>Thực hành từng bước</h2><ol><li>Chọn GET và endpoint hồ sơ cá nhân.</li><li>Chọn phương thức xác thực phù hợp. JWT thử nghiệm tách biệt với phiên đăng nhập giao diện.</li><li>Nhấn Gửi yêu cầu; đọc Status và Body, rồi mở Headers hoặc Raw Request.</li><li>Đổi sang No Auth để so sánh phản hồi. Không chia sẻ token trong ảnh chụp.</li></ol><h2>Giải thích kết quả</h2><p>Body là nội dung; Headers mô tả phản hồi; Time là thời gian công cụ đo. 400 báo dữ liệu không hợp lệ, 401 cần xác thực, 403 bị từ chối quyền hoặc CSRF. Lịch sử bên dưới chỉ thuộc phiên trang này; lịch sử thực hành lâu hơn nằm ở mục riêng.</p><a href="/guide/#inspector">Đọc hướng dẫn Inspector</a> · <a href="/playground/">Thực hành dữ liệu giả</a></section>
 <div id="inspector-alert" class="hidden"></div>
 
 <form id="inspector-form">
   <!-- Hidden native selects kept in sync for form semantics -->
-  <label>Phương thức HTTP<select id="insp-method" class="form-control">
+  <select id="insp-method" class="hidden" aria-hidden="true">
     <option value="GET">GET</option>
     <option value="POST">POST</option>
     <option value="PUT">PUT</option>
     <option value="PATCH">PATCH</option>
     <option value="DELETE">DELETE</option>
-  </select></label>
-  <label>Danh mục API<select id="insp-endpoint" class="form-control"></select></label>
+  </select>
+  <select id="insp-endpoint" class="hidden" aria-hidden="true"></select>
 
   <!-- Postman-style Unified Request Bar -->
   <div class="pm-toolbar">
-    <div class="pm-url-group hidden">
+    <div class="pm-url-group">
       <div class="pm-method-wrap" id="pm-method-dropdown">
         <button type="button" id="pm-method-trigger" class="pm-method-trigger" aria-haspopup="listbox" aria-expanded="false">
           <span id="pm-method-label" class="method-GET">GET</span>
@@ -42,10 +41,10 @@
       </div>
     </div>
 
-    <button id="insp-send-btn" type="submit" class="pm-send-btn">Gửi yêu cầu</button>
+    <button id="insp-send-btn" type="submit" class="pm-send-btn">Send</button>
   </div>
 
-  <p id="insp-endpoint-desc" class="alert alert-info"></p>
+  <p id="insp-endpoint-desc" class="hidden"></p>
 
   <div class="split-workbench">
     <section class="workbench-pane">
@@ -153,7 +152,6 @@
     </table>
   </div>
 </section>
-<details class="card"><summary>Danh mục API tham chiếu — đọc trước khi gửi</summary>{% include "webui/api_reference.html" %}</details>
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'js/inspector.js' %}"></script>

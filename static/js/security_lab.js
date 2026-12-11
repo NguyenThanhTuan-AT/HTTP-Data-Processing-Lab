@@ -54,6 +54,13 @@
     }
 
     async function loadEntries() {
+      const tokens = HttpLab.getTokens();
+      if (!tokens.access) {
+        HttpLab.clearNode(entriesList);
+        entriesList.appendChild(HttpLab.createEl('p', { className: 'muted', text: 'Chưa đăng nhập (HTTP 401).' }));
+        HttpLab.showAlert(alertBox, 'warning', 'HTTP 401: Vui lòng đăng nhập bằng tài khoản Admin (is_staff=true) để thao tác Security Lab.');
+        return;
+      }
 
       try {
         const res = await HttpLab.apiRequest('/lab/entries/', { method: 'GET' });

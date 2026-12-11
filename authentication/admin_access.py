@@ -4,7 +4,7 @@ from django.http import HttpResponse, HttpResponseForbidden, HttpResponseNotAllo
 from django.shortcuts import redirect
 from django.db import transaction
 from django.db.models import F
-from .browser import identity_for, valid_user, revoke, login_redirect, sso_available, transport_allowed
+from .browser import identity_for, valid_user, revoke, login_redirect, sso_available
 from .models import BrowserIdentity
 
 
@@ -28,10 +28,7 @@ def app_logout(self, request, extra_context=None):
     if identity:
         with transaction.atomic():
             if BrowserIdentity.objects.filter(pk=identity.pk, version=identity.version).update(version=F('version') + 1):
-                original_secret = identity.secret
                 identity.refresh_from_db()
-                if identity.secret != original_secret:
-                    identity = None
                 revoke(identity)
     logout(request)
     return redirect('/login/')
@@ -59,14 +56,11 @@ class BrowserAdminMiddleware:
         with transaction.atomic():
             if identity:
                 BrowserIdentity.objects.filter(pk=identity.pk).update(version=F('version'))
-                original_secret = identity.secret
                 identity.refresh_from_db()
-                if identity.secret != original_secret:
-                    identity = None
             return self.dispatch(request, identity)
 
     def dispatch(self, request, identity):
-        user = valid_user(identity) if transport_allowed(request) else None
+        user = valid_user(identity)
         request.browser_admin_valid = bool(
             user and user.is_staff and user.is_superuser
             and request.user.is_authenticated and request.user.pk == user.pk
@@ -79,13 +73,10 @@ class BrowserAdminMiddleware:
                             if user else login_redirect(
                                 request.GET.get('next', '/admin/')
                                 if request.path == '/admin/login/' else request.path))
-        elif 'HTTP_AUTHORIZATION' in request.META:
+        elif request.META.get('HTTP_AUTHORIZATION'):
             response = HttpResponseForbidden('Admin không chấp nhận Bearer token.')
         else:
             response = self.get_response(request)
-            if request.method == 'POST' and request.path == '/admin/password_change/' and response.status_code == 302:
-                from accounts.policy import audit
-                audit(user, user, 'admin.self_password')
         response['Cache-Control'] = 'no-store'
         return response
 
@@ -97,8 +88,6 @@ class SecureBrowserCookiesMiddleware:
 
     def __call__(self, request):
         response = self.get_response(request)
-        if request.path.startswith(('/api/', '/lab/')):
-            response['Cache-Control'] = 'no-store'
         if request.is_secure():
             for name in ('sessionid', 'csrftoken', 'http_lab_browser'):
                 if name in response.cookies:
