@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 from django.conf import settings
+from django.db import transaction
+from accounts.policy import audit
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
@@ -37,6 +39,7 @@ class Command(BaseCommand):
             help='Update password and admin flags if the user already exists.',
         )
 
+    @transaction.atomic
     def handle(self, *args, **options):
         dotenv_values = load_dotenv_fallback(Path(settings.BASE_DIR) / '.env')
         username = (os.environ.get('LOCAL_ADMIN_USERNAME') or dotenv_values.get('LOCAL_ADMIN_USERNAME', '')).strip()
@@ -61,10 +64,12 @@ class Command(BaseCommand):
                 existing.is_active = True
                 existing.set_password(password)
                 existing.save()
+                audit(None, existing, 'local_admin.sync', ('email', 'password', 'is_staff', 'is_superuser', 'is_active'))
                 self.stdout.write(self.style.SUCCESS(f'Da dong bo quyen va mat khau cho tai khoan admin "{username}".'))
             else:
                 self.stdout.write(self.style.SUCCESS(f'Tai khoan admin "{username}" da ton tai trong database.'))
             return
 
-        User.objects.create_superuser(username=username, email=email, password=password)
+        created = User.objects.create_superuser(username=username, email=email, password=password)
+        audit(None, created, 'local_admin.create')
         self.stdout.write(self.style.SUCCESS(f'Da tao tai khoan admin cuc bo "{username}".'))

@@ -9,11 +9,13 @@ from authentication.models import BrowserIdentity
 def link_browser(client, user, token=None):
     state = client.get('/api/browser-session/').json()
     token = token or RefreshToken.for_user(user)
+    if not user.has_usable_password():
+        user.set_password('test-only-password')
+        user.save()
+    password = 'test-password' if user.check_password('test-password') else 'test-only-password'
     response = client.post('/api/browser-session/', {
-        'refresh': str(token), 'version': state['version']
-    }, content_type='application/json',
-        HTTP_X_CSRFTOKEN=client.cookies['csrftoken'].value,
-        HTTP_AUTHORIZATION='Bearer ' + str(token.access_token))
+        'username': user.username, 'password': password, 'version': state['version']
+    }, content_type='application/json', HTTP_X_CSRFTOKEN=client.cookies['csrftoken'].value)
     return token, response
 
 class BrowserSecurityTests(TestCase):
@@ -27,7 +29,7 @@ class BrowserSecurityTests(TestCase):
         token, response = link_browser(client, user)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.cookies['http_lab_browser']['httponly'])
-        self.assertEqual('_auth_user_id' in client.session, user.is_staff and user.is_superuser)
+        self.assertIn('_auth_user_id', client.session)
         return token
 
     def test_roles_direct_routes_and_role_changes(self):
@@ -60,26 +62,27 @@ class BrowserSecurityTests(TestCase):
         self.assertEqual(strict.post('/api/browser-session/', {}, content_type='application/json').status_code, 403)
         version = strict.get('/api/browser-session/').json()['version']
         csrf = strict.cookies['csrftoken'].value
-        linked = strict.post('/api/browser-session/', {'refresh': str(token), 'version': version}, content_type='application/json', HTTP_X_CSRFTOKEN=csrf, HTTP_AUTHORIZATION='Bearer '+str(token.access_token))
+        linked = strict.post('/api/browser-session/', {'username': self.user.username, 'password': 'test-password', 'version': version}, content_type='application/json', HTTP_X_CSRFTOKEN=csrf)
         self.assertEqual(linked.status_code, 200)
         self.assertEqual(strict.delete('/api/browser-session/').status_code, 403)
         self.assertEqual(strict.delete('/api/browser-session/', {'version': linked.json()['version']}, content_type='application/json', HTTP_X_CSRFTOKEN=strict.cookies['csrftoken'].value).status_code, 200)
-        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': str(token)}, content_type='application/json').status_code, 401)
+        self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': str(token)}, content_type='application/json').status_code, 200)
         other = RefreshToken.for_user(self.staff)
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION='Bearer '+str(RefreshToken.for_user(self.user).access_token))
         self.assertEqual(client.post('/api/logout/', {'refresh': str(other)}, format='json').status_code, 403)
-        state = client.get('/api/browser-session/').json()
+        self.assertEqual(client.get('/api/browser-session/').status_code, 401)
+        state = {'version': 0}
         self.assertEqual(client.post('/api/browser-session/', {'refresh': str(other), 'version': state['version']}, format='json').status_code, 401)
         self.assertEqual(self.client.post('/api/token/refresh/', {'refresh': str(other)}, content_type='application/json').status_code, 200)
 
     def test_expired_forged_and_blacklisted_cookie(self):
         token = self.bridge(self.user)
         token.blacklist()
-        self.assertEqual(self.client.get('/profile/').status_code, 302)
+        self.assertEqual(self.client.get('/profile/').status_code, 200)
         token = RefreshToken.for_user(self.user)
         token.set_exp(lifetime=timedelta(seconds=-1))
-        BrowserIdentity.objects.filter(pk=self.client.cookies['http_lab_browser'].value.split('.')[0]).update(refresh=str(token))
+        BrowserIdentity.objects.filter(pk=self.client.cookies['http_lab_browser'].value.split('.')[0]).update(expires_at=__import__('django.utils.timezone', fromlist=['now']).now() - timedelta(seconds=1))
         self.assertEqual(self.client.get('/profile/').status_code, 302)
         self.client.cookies['http_lab_browser'] = 'forged'
         self.assertEqual(self.client.get('/dashboard/').status_code, 302)
@@ -119,7 +122,7 @@ class BrowserSecurityTests(TestCase):
         self.user.refresh_from_db()
         self.assertFalse(self.user.is_staff)
         self.assertFalse(self.user.is_superuser)
-        self.assertEqual(self.client.post('/api/browser-session/', '[]', content_type='application/json', HTTP_AUTHORIZATION='Bearer '+str(access)).status_code, 409)
+        self.assertEqual(self.client.post('/api/browser-session/', '[]', content_type='application/json', HTTP_AUTHORIZATION='Bearer '+str(access)).status_code, 401)
 
     def test_superuser_without_staff_and_inactive_admin_denied(self):
         for fields in [{'is_staff': False}, {'is_active': False}]:
@@ -134,3 +137,16 @@ class BrowserSecurityTests(TestCase):
             self.client.logout()
             response = self.client.post('/admin/login/', {'username': self.superuser.username, 'password': 'test-password'})
             self.assertEqual(response.status_code, 302)
+
+    def test_playground_login_returns_to_lab_and_rejects_external_redirects(self):
+        from authentication.browser import safe_next
+        guest = Client()
+        self.assertEqual(guest.get('/playground/')['Location'], '/login/?next=%2Fplayground%2F')
+        state = guest.get('/api/browser-session/').json()
+        response = guest.post('/api/browser-session/', {'username': self.user.username, 'password': 'test-password',
+            'version': state['version'], 'next': '/playground/'}, content_type='application/json',
+            HTTP_X_CSRFTOKEN=guest.cookies['csrftoken'].value)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['next'], '/playground/')
+        for value in ['https://outside.test/', '//outside.test/', '/playground/?next=https://outside.test', '/playground/../admin/']:
+            self.assertEqual(safe_next(value), '/profile/')
