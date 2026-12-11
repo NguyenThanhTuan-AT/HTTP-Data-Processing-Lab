@@ -1,16 +1,16 @@
+param([ValidateRange(1,65535)][int]$Port = 8000)
 $ErrorActionPreference = 'Stop'
-$projectRoot = Split-Path -Parent $PSScriptRoot
-$pythonExe = Join-Path $projectRoot '.venv\Scripts\python.exe'
-if (-not (Test-Path $pythonExe)) {
-    throw "Khong tim thay .venv tai $pythonExe. Hay tao venv va cai requirements.txt truoc."
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$pythonPath = Join-Path $repoRoot '.venv/Scripts/python.exe'
+if (-not (Test-Path -LiteralPath $pythonPath)) {
+    $pythonPath = Join-Path (Split-Path -Parent $repoRoot) '.venv/Scripts/python.exe'
 }
-
-Push-Location $projectRoot
+if (-not (Test-Path -LiteralPath $pythonPath)) { throw 'Tạo môi trường ảo và cài requirements.txt trước.' }
+Push-Location $repoRoot
 try {
-    & $pythonExe manage.py migrate --noinput
-    & $pythonExe manage.py ensure_local_admin --if-configured
-    & $pythonExe manage.py runserver 127.0.0.1:8000
-}
-finally {
-    Pop-Location
-}
+    & $pythonPath -X utf8 manage.py check
+    if ($LASTEXITCODE -ne 0) { throw 'Django check failed.' }
+    & $pythonPath -X utf8 manage.py migrate --noinput
+    if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
+    & $pythonPath -X utf8 manage.py runserver "127.0.0.1:$Port"
+} finally { Pop-Location }
