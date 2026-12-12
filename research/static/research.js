@@ -68,7 +68,7 @@ function renderResponseBody() {
   let displayed = protectedText;
   let formatted = false;
   if ($('pretty-json').checked && /\bjson\b/i.test(contentType) && size) {
-    try { JSON.parse(text); displayed = formatJSON(text); formatted = true; } catch { /* Keep invalid JSON exactly as received. */ }
+    try { JSON.parse(text); displayed = $('response-body').style?.height && $('response-body').getBoundingClientRect().height < 80 ? compactJSON(text) : formatJSON(text); formatted = true; } catch { /* Keep invalid JSON exactly as received. */ }
   }
   $('response-body-title').textContent = formatted ? 'Response body · JSON dễ đọc' : 'Response body nguyên văn';
   $('response-body').textContent = displayed;
@@ -87,6 +87,62 @@ function formatJSON(text) {
   });
   return out;
 }
+function resizeJSONEditor(field) {
+  relativeEditorWidth(field);
+  if (!field.getBoundingClientRect || field.disabled) return;
+  const height = field.getBoundingClientRect().height;
+  if (!height) return; // Hidden pages do not change the editor's content.
+  const expanded = height >= 80;
+  field.classList.toggle('json-expanded', expanded);
+  if (!field.value.trim()) return;
+  try { JSON.parse(field.value); } catch { return; }
+  // Keep original tokens: large integers, escapes and strings must not change.
+  const displayed = expanded ? formatJSON(field.value)
+    : compactJSON(field.value);
+  if (displayed !== field.value) {
+    const start = field.selectionStart, end = field.selectionEnd;
+    field.value = displayed;
+    field.scrollLeft = 0;
+    field.scrollTop = 0;
+    if (document.activeElement === field && field.setSelectionRange)
+      field.setSelectionRange(Math.min(start, displayed.length), Math.min(end, displayed.length));
+  }
+}
+function relativeEditorWidth(field) {
+  if (!field.style?.width?.endsWith('px') || !field.parentElement?.clientWidth) return;
+  const percent = field.getBoundingClientRect().width / field.parentElement.clientWidth * 100;
+  field.style.width = Math.min(100, percent).toFixed(3) + '%';
+}
+function compactJSON(text) {
+  return (text.match(/"(?:\\.|[^"\\])*"|[^\s]/g) || []).join('');
+}
+function resizeJSONDisplay(field) {
+  if (!field.style?.height || !field.getBoundingClientRect().height) return;
+  try { JSON.parse(field.textContent); } catch { return; }
+  field.textContent = field.getBoundingClientRect().height >= 80
+    ? formatJSON(field.textContent) : compactJSON(field.textContent);
+}
+function formatJSONEditors() {
+  ['headers','body','json-body'].forEach(id => resizeJSONEditor($(id)));
+}
+if (typeof ResizeObserver !== 'undefined') {
+  const editorResize = new ResizeObserver(entries => {
+    entries.forEach(({target}) => resizeJSONEditor(target));
+  });
+  ['headers','body','json-body'].forEach(id => {
+    const field = $(id);
+    editorResize.observe(field);
+    field.addEventListener('blur', () => resizeJSONEditor(field));
+  });
+  const displayResize = new ResizeObserver(entries => entries.forEach(({target}) => {
+    relativeEditorWidth(target);
+    if (!target.style.height) return;
+    target.classList.add('json-manually-sized');
+    if (target.id === 'response-body') renderResponseBody();
+    else resizeJSONDisplay(target);
+  }));
+  ['response-body','request-view'].forEach(id => displayResize.observe($(id)));
+}
 let itemId = null;
 const methodDefaults = {
  GET:{body:'',note:'Đọc danh sách hoặc thêm ID vào đường dẫn. Query: ?q=HTTP&min_quantity=2.'},
@@ -104,6 +160,10 @@ function applyMethodDefaults() {
     ? {'X-Lab-Note':'demo'} : {'Content-Type':'application/json','X-Lab-Note':'demo'});
   $('body').value = preset.body;
   $('body').disabled = ['GET','DELETE'].includes(method);
+  if ($('body').disabled && $('body').style) {
+    $('body').style.height = '';
+    $('body').style.width = '';
+  }
   $('body').placeholder = $('body').disabled ? `${method} không gửi request body.` : '';
   $('body-note').textContent = $('body').disabled ? `${method} không gửi request body; ô này được tạm khóa.` : 'Gửi JSON nguyên văn. Content-Type phải là application/json.';
   $('method-note').textContent = preset.note + (detail ? (itemId === null
@@ -113,6 +173,7 @@ function applyMethodDefaults() {
   setRequestStatus('');
   updateHeaderFeedback();
   updateBodyFeedback();
+  formatJSONEditors();
 }
 $('method').addEventListener('change', applyMethodDefaults);
 $('request-form').addEventListener('reset', e=>{e.preventDefault();applyMethodDefaults();});
@@ -173,7 +234,8 @@ async function send(method,path,body=null,headers={}) {
   const requestView=JSON.stringify({method,path:target.pathname,query:target.search?'[giá trị query không hiển thị]':'',
     headers_configured:redact(headers),browser_headers:'Host, Cookie, Content-Length, Accept-Encoding và các header khác do browser quản lý/không quan sát được',
     body:options.body!==undefined?safeBody(options.body):null},null,2);
-  $('request-view').textContent=requestView;
+    $('request-view').textContent=requestView;
+    resizeJSONDisplay($('request-view'));
   $('metrics').textContent=`${method} · Đang gửi yêu cầu…`;
   const start=performance.now();
   let response,bytes;
@@ -280,8 +342,8 @@ refreshEvents();
 // Inspector is shared by every task, as is the CRUD request form.
 $('inspector-host').append($('metrics').parentElement);
 const samples={valid:'{"name":"Mẫu JSON","quantity":2}',malformed:'{"name":"Mẫu JSON",',type:'{"name":"Mẫu JSON","quantity":"abc"}',missing:'{"name":"Mẫu JSON"}'};
-$('json-sample').addEventListener('change',()=>{$('json-body').value=samples[$('json-sample').value];});
-$('json-form').addEventListener('reset',()=>{setTimeout(()=>{$('json-body').value=samples.valid;},0);});
+$('json-sample').addEventListener('change',()=>{$('json-body').value=samples[$('json-sample').value];resizeJSONEditor($('json-body'));});
+$('json-form').addEventListener('reset',()=>{setTimeout(()=>{$('json-body').value=samples.valid;resizeJSONEditor($('json-body'));},0);});
 $('json-form').addEventListener('submit',async e=>{
   e.preventDefault();const b=e.submitter;b.disabled=true;
   const rawBody=$('json-body').value;
