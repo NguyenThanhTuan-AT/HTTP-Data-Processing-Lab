@@ -18,6 +18,8 @@ Database sử dụng là **research.sqlite3**, tách khỏi db.sqlite3 cũ. Khô
 
 ## Giao diện và đúng bốn nội dung nghiên cứu
 
+Các ô Headers, Request body và Body gửi nguyên văn có thể kéo đổi kích thước: dưới 80 px hiển thị JSON gọn một dòng, từ 80 px hiển thị JSON thụt dòng. Chỉ thay khoảng trắng ngoài chuỗi; giữ nguyên số lớn, ký tự escape và JSON sai cú pháp. Khi đang gõ, nội dung được định dạng lại lúc rời ô hoặc kéo kích thước. Response body và Request đã gửi cũng có tay kéo; bỏ tích “Định dạng JSON dễ đọc” luôn giữ response nguyên văn dù kích thước ô thay đổi. Ô Tên dữ liệu giới hạn bề rộng để nhãn Số bản ghi không bị ép xuống dòng trên desktop.
+
 Sidebar: Tổng quan; Ứng dụng xử lý dữ liệu; nhóm Thực nghiệm gồm Kiểm tra dữ liệu JSON, Định dạng và nén dữ liệu, Bảo mật HTTP; liên kết Kết quả và nhật ký và Cách sử dụng.
 
 | Nội dung | Thao tác |
@@ -79,3 +81,7 @@ Script từ chối chạy nếu DB không nằm trong .verification, không có 
 
 Bản cũ đầy đủ ở nhánh archive và thư mục Backup độc lập. Database cũ, .local-secret, ignored/untracked còn riêng trên máy và đã được sao lưu; không đưa lên GitHub. Không đổi nhánh trong working tree có thay đổi nghiên cứu chưa lưu. Dùng bản backup độc lập để chạy/phát triển bản cũ, backup database trước khi nâng cấp và không cho hai server dùng chung DB. Môi trường Python ở thư mục cha được dùng chung, không nằm trong bản sao repo.
 
+
+### Tỷ lệ bố cục khi đổi kích thước tab
+
+Vùng làm việc rộng 100% phần nội dung, tối đa 1200 px. Trừ khoảng cách giữa các ô rồi chia theo tỷ lệ: dataset Số bản ghi/Tên dữ liệu/Quantity = 30/40/30; Headers/Request body = 50/50; danh tính/số request bảo mật = 70/30; hàng request Method/Endpoint/Gửi/Đặt lại = 14/54/18/14 (có chiều rộng tối thiểu cho nút). Khi phần nội dung còn tối đa 640 px chuyển sang hai cột; tối đa 420 px chuyển một cột. Các mốc tính theo phần nội dung sau menu, không theo toàn màn hình. Chiều cao ô dựa vào nội dung và thao tác kéo, chữ giữ cỡ đọc được. Chiều rộng ô JSON đã kéo thủ công được lưu theo phần trăm của ô cha để tiếp tục co giãn cùng tab.

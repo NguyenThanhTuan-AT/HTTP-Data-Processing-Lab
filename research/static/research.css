@@ -99,7 +99,7 @@ header>span{max-width:100%}
 #request-form .columns{grid-template-columns:1fr 1fr;gap:10px}
 #request-form label{margin-bottom:2px;font-size:14px}
 #request-form input,#request-form select,#request-form textarea{font:16px/1.35 Consolas,monospace;padding:5px 6px;margin-top:3px}
-#request-form textarea{field-sizing:content;height:auto;min-height:36px;max-height:180px;resize:vertical}
+#request-form textarea{field-sizing:fixed;height:48px;min-height:36px;max-height:480px;max-width:100%;resize:both;white-space:pre;overflow:auto}
 #request-form textarea:disabled{min-height:36px;opacity:1}
 #method-note{margin:4px 0 6px;line-height:1.35}
 #headers-feedback,#body-note{margin-top:3px;line-height:1.3}
@@ -126,8 +126,8 @@ header>span{max-width:100%}
 #tn02 label,#tn03 label,#tn04 label{margin-bottom:6px;font-size:14px}
 #tn02 input,#tn02 select,#tn02 textarea,
 #tn03 input,#tn03 select,#tn04 input,#tn04 select{font:16px/1.35 Consolas,monospace;padding:5px 6px;margin-top:3px}
-#json-body{field-sizing:content;height:auto;min-height:36px;max-height:180px}
-#dataset-form .columns{grid-template-columns:110px 1fr 150px;gap:8px 12px}
+#json-body{field-sizing:fixed;height:48px;min-height:36px;max-height:480px;max-width:100%;resize:both;white-space:pre;overflow:auto}
+#dataset-form .columns{grid-template-columns:minmax(150px,1fr) minmax(180px,260px) minmax(150px,1fr);gap:8px 12px;align-items:end}
 #security-form .columns{grid-template-columns:1fr 160px;gap:12px}
 #tn02 h1,#tn03 h1,#tn04 h1{font-size:23px;margin-bottom:10px}
 #tn02 .hint,#tn03 .hint{margin:5px 0;line-height:1.35}
@@ -144,6 +144,7 @@ body:has(#tn03:not([hidden])) #response-body{max-height:150px;overflow:auto}
   #request-form .request-bar>.grow{flex-basis:100%;min-width:0}
   #request-form .columns{grid-template-columns:1fr}
   #dataset-form .columns,#security-form .columns{grid-template-columns:1fr 1fr}
+  #dataset-form label:nth-child(2){grid-column:1 / -1;grid-row:2}
 }
 #dataset-results table,#results-4 table{table-layout:fixed;width:100%}
 #dataset-results td,#dataset-results th,#results-4 td,#results-4 th{overflow-wrap:anywhere;line-height:1.35}
@@ -152,3 +153,27 @@ body:has(#tn03:not([hidden])) #response-body{max-height:150px;overflow:auto}
 #dataset-results tr:first-child td:nth-child(2){width:36%}
 #dataset-results tr:first-child td:last-child{width:16%}
 #results-4 th:first-child{width:25%}
+#response-body,#request-view{resize:both;overflow:auto;min-height:42px;max-width:100%;white-space:pre}
+body:has(#tn03:not([hidden])) #response-body.json-manually-sized{max-height:480px}
+
+/* Ratios apply to the usable content width, excluding gaps and the sidebar. */
+main{container-type:inline-size}
+#workbench,#inspector-host,#tn02,#tn03,#tn04{width:100%;max-width:1200px}
+#json-form,#dataset-form,#security-form{width:100%;max-width:none}
+#request-form .request-bar{display:grid;grid-template-columns:minmax(80px,14fr) minmax(0,54fr) minmax(104px,18fr) minmax(72px,14fr);align-items:end}
+#request-form .request-bar>.grow{min-width:0}
+#dataset-form .columns{grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,3fr)}
+#security-form .columns{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+#request-form .columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#request-form textarea,#json-body{min-width:min(120px,100%)}
+@container(max-width:640px){
+  #request-form .request-bar{grid-template-columns:minmax(84px,1fr) minmax(0,3fr)}
+  #dataset-form .columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #dataset-form label:nth-child(2){grid-column:1 / -1;grid-row:2}
+  #security-form .columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@container(max-width:420px){
+  #request-form .columns,#dataset-form .columns,#security-form .columns{grid-template-columns:minmax(0,1fr)}
+  #dataset-form label:nth-child(2){grid-column:auto;grid-row:auto}
+  #request-form .request-bar{grid-template-columns:minmax(0,1fr)}
+}
