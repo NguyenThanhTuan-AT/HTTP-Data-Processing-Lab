@@ -94,6 +94,19 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   status=404;body='{"detail":"Not found."}';await submit();assert.equal(el('request-status').textContent,'');assertions++;
   status=200;body='{"integer":9007199254740993,"name":"a b"}';await send('/api/research/items/');assert(el('response-body').textContent.includes('9007199254740993'));assertions++;
   status=204;body='';await send('/api/research/items/');assert.equal(el('response-body').textContent,'');assertions++;
-  console.log(`PASS: ${assertions} frontend scenarios (scope, stale output, network/redirect, helper, raw body, reset, redaction, non-JSON, 204).`);
+  const editor=el('body');editor.disabled=false;let editorHeight=160;
+  editor.getBoundingClientRect=()=>({height:editorHeight});editor.classList={toggle(){}};
+  const originalJSON='{"n":9007199254740993,"text":"a b","escape":"\\u0061","nested":[1,{"x":2}]}';
+  editor.value=originalJSON;run("resizeJSONEditor($('body'))");
+  assert(editor.value.includes('\n'));assert(editor.value.includes('9007199254740993'));assert(editor.value.includes('\\u0061'));assertions++;
+  editorHeight=48;run("resizeJSONEditor($('body'))");assert.equal(editor.value,originalJSON);assertions++;
+  editor.value=' {"name": ';editorHeight=160;run("resizeJSONEditor($('body'))");assert.equal(editor.value,' {"name": ');assertions++;
+  editor.disabled=true;editor.value=originalJSON;run("resizeJSONEditor($('body'))");assert.equal(editor.value,originalJSON);assertions++;
+  const output=el('response-body');let outputHeight=48;output.style={height:'48px'};output.getBoundingClientRect=()=>({height:outputHeight});
+  run(`inspectorResponse={text:${JSON.stringify(originalJSON)},size:100,contentType:'application/json',status:200}`);
+  el('pretty-json').checked=true;run('renderResponseBody()');assert.equal(output.textContent,originalJSON);assertions++;
+  outputHeight=160;run('renderResponseBody()');assert(output.textContent.includes('\n'));assert(output.textContent.includes('9007199254740993'));assertions++;
+  el('pretty-json').checked=false;run('renderResponseBody()');assert.equal(output.textContent,originalJSON);assertions++;
+  console.log(`PASS: ${assertions} frontend scenarios (requests, raw response, resize formatting, invalid JSON and precision).`);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 
