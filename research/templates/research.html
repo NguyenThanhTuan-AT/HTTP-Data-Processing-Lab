@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/assets/research.css">
 <script src="/assets/research.js" defer>
 </script>
+<script src="/assets/security.js" defer></script>
 </head>
 <body>
 <aside>
@@ -150,40 +151,46 @@
 <section id="tn04" class="page" hidden>
 
 <h1>Bảo mật HTTP</h1>
-<p>Danh tính giả <code>lab-reader</code> và <code>lab-writer</code>; không có tài khoản thật. Thử 401/403/200; tối đa 8 request rate limit (5/phút/danh tính). Chạy lại trong cùng phút có thể nhận 429 sớm hơn.</p>
-<form id="security-form">
-<div class="columns">
-<label>Danh tính cho rate limit<select id="security-identity">
-<option>lab-reader</option>
-<option>lab-writer</option>
-</select>
-</label>
-<label>Số request (1–8)<input id="security-count" type="number" min="1" max="8" value="8" required>
-</label>
+<div class="security-tabs" role="tablist" aria-label="Thực nghiệm bảo mật">
+<button type="button" role="tab" id="tab-auth" data-security-tab="auth" aria-controls="security-auth" aria-selected="true">Xác thực và phân quyền</button>
+<button type="button" role="tab" id="tab-rate" data-security-tab="rate" aria-controls="security-rate" aria-selected="false" tabindex="-1">Giới hạn yêu cầu</button>
+<button type="button" role="tab" id="tab-xss" data-security-tab="xss" aria-controls="security-xss" aria-selected="false" tabindex="-1">Stored XSS</button>
 </div>
-<label>Nội dung giả lưu cùng fixture (tối đa 200 ký tự)<input id="security-message" maxlength="200" value="Lời nhắn thử nghiệm">
-</label>
-<button class="primary">Kiểm tra bảo mật</button> <button type="reset">Đặt lại</button>
+<div id="security-auth" role="tabpanel" aria-labelledby="tab-auth" data-security-panel="auth">
+<form id="auth-form">
+<div class="security-route"><label>Method<input value="GET" readonly></label><label>Endpoint<input value="/api/research/probe/" readonly></label></div>
+<div class="columns"><label>Ca kiểm tra<select id="auth-case"><option value="missing">Thiếu xác thực · 401</option><option value="invalid">Sai xác thực · 401</option><option value="reader">Reader thiếu quyền · 403</option><option value="writer">Writer đủ quyền · 200</option></select></label>
+<label>Authorization<input id="auth-authorization" placeholder="Để trống: không gửi Authorization" autocomplete="off"></label></div>
+<h4>Headers do Lab cấu hình</h4><pre id="auth-headers">{}</pre>
+<button class="primary">Gửi yêu cầu</button> <button type="button" id="auth-all">Kiểm tra tất cả</button> <button type="reset">Đặt lại</button>
 </form>
-<div class="results" id="results-4">
+<p class="hint">Chỉ danh tính giả lab-reader/lab-writer. X-Lab-Request được thêm khi gửi; chọn Xem để đọc lại từng response.</p>
+<div id="results-auth" class="security-results table-wrap"></div>
 </div>
-<div class="panel">
-<h2>Stored XSS · sandbox cô lập</h2>
-<p>Lưu payload giả cố định vào SQLite rồi đọc lại trong hai iframe sandbox không có quyền cùng origin, không kết nối mạng. PASS chỉ khi khung trước chạy script và khung sau không chạy.</p>
-<div class="columns">
-<div>
-<h3>Trước escape</h3>
-<iframe id="xss-before" sandbox="allow-scripts" title="Stored XSS trước escape">
-</iframe>
+<div id="security-rate" role="tabpanel" aria-labelledby="tab-rate" data-security-panel="rate" hidden>
+<form id="rate-form">
+<p class="hint">GET /api/research/rate/ · 5 request / 60 giây / danh tính; cache trong tiến trình.</p>
+<div class="columns"><label>Danh tính<select id="rate-identity"><option>lab-reader</option><option>lab-writer</option></select></label><label>Số request tuần tự (1–8)<input id="rate-count" type="number" min="1" max="8" value="8" required></label></div>
+<button class="primary" id="rate-one">Gửi một request</button> <button id="rate-sequence">Gửi tuần tự</button> <button type="reset">Đặt lại</button>
+</form>
+<p class="hint">Chạy lại có thể nhận 429 ngay. Đặt lại không xóa cache; đối chiếu request/limit trong body và Retry-After trong headers thực nhận.</p>
+<div id="results-rate" class="security-results table-wrap"></div>
 </div>
-<div>
-<h3>Sau escape</h3>
-<iframe id="xss-after" sandbox="allow-scripts" title="Stored XSS sau escape">
-</iframe>
+<div id="security-xss" role="tabpanel" aria-labelledby="tab-xss" data-security-panel="xss" hidden>
+<form id="xss-form">
+<h2>1. Lưu dữ liệu</h2>
+<p class="hint">POST /api/research/xss/store/ · fixture synthetic cố định, lời nhắn luôn escape.</p>
+<label>Lời nhắn thử nghiệm (tối đa 200 ký tự)<input id="security-message" maxlength="200" value="Lời nhắn thử nghiệm"></label>
+<button class="primary">Gửi và lưu dữ liệu</button> <button type="reset">Đặt lại</button>
+</form>
+<div class="panel"><h2>2. So sánh trước và sau escape</h2>
+<button type="button" id="xss-compare">Tải hai iframe</button>
+<p class="hint">Chỉ fixture local trong sandbox; PASS cần message đúng source/origin từ cả hai khung.</p>
+<div class="columns"><div><h3>Trước escape</h3><iframe id="xss-before" sandbox="allow-scripts" title="Stored XSS trước escape"></iframe></div><div><h3>Sau escape</h3><iframe id="xss-after" sandbox="allow-scripts" title="Stored XSS sau escape"></iframe></div></div>
+<p id="xss-verdict" role="status">Chưa chạy so sánh.</p></div>
+<div id="results-xss" class="security-results table-wrap"></div>
 </div>
-</div>
-<p id="xss-verdict">Chưa chạy</p>
-</div>
+<p id="security-error" class="feedback-error" role="status"></p>
 </section>
 <div id="inspector-host">
 </div>
@@ -222,7 +229,7 @@
 <p><strong>Methods và CRUD:</strong> chọn Method trước, rồi sửa endpoint/headers/body và gửi. POST tạo dữ liệu; lấy ID thật từ response để GET, PUT đủ name/quantity, PATCH một phần hoặc DELETE. GET hỗ trợ <code>/api/research/items/?q=HTTP&amp;min_quantity=2</code>. Đổi Method hoặc Đặt lại nạp mẫu của Method đang chọn; kiểm tra lại ID trước khi sửa/xóa.</p>
 <p><strong>Kiểm tra dữ liệu JSON:</strong> chọn mẫu hoặc nhập raw body; server phân biệt parsing và validation. Lỗi không đổi Item, nhưng Event có thể tăng; thao tác đồng thời làm mất độ tin cậy phép đối chiếu.</p>
 <p><strong>Định dạng và nén dữ liệu:</strong> giữ cùng số hàng/tên/quantity, đo từng JSON/CSV và Không nén/GZip. Browser hiển thị body đã giải nén; entity bytes lấy từ header thật.</p>
-<p><strong>Bảo mật HTTP:</strong> chỉ dùng danh tính giả, tối đa 8 lượt rate và fixture XSS cố định trong sandbox. Lời nhắn tự nhập luôn escape. Đặt lại chỉ khôi phục đầu vào, không xóa DB, log hay lịch sử kết quả.</p>
+<p><strong>Bảo mật HTTP:</strong> chọn một trong ba tab độc lập. Xác thực: gửi một ca hoặc cả bốn; Giới hạn yêu cầu: gửi 1–8 lượt; Stored XSS: lưu fixture rồi chủ động tải hai iframe. Chọn Xem để đọc lại response. Đặt lại chỉ khôi phục đầu vào, không xóa DB, log hay lịch sử kết quả.</p>
 <p><strong>Phân biệt lỗi:</strong> ngoài /api/research/ bị chặn ở client, không có HTTP status. Đường dẫn trong phạm vi chưa tồn tại trả 404 routing; ID thiếu trả 404 bản ghi. Method không hỗ trợ trả 405; parsing/validation 400 và media type 415 khi API áp dụng. Headers raw không chuyển được thành HTTP headers gửi tới helper riêng; Inspector ghi đúng request helper, không gọi API đích. Lỗi mạng không có response HTTP.</p>
 </details>
 <footer>HTTP Data Processing Lab · 2026 · Môi trường thực nghiệm cục bộ</footer>

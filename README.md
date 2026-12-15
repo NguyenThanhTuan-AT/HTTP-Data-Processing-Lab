@@ -27,7 +27,7 @@ Sidebar: Tổng quan; Ứng dụng xử lý dữ liệu; nhóm Thực nghiệm g
 | Methods/CRUD và query | Nằm ngay trong **Ứng dụng xử lý dữ liệu**, một form duy nhất, không còn trang Methods riêng |
 | Kiểm tra dữ liệu JSON | Raw body chỉnh được, mẫu hợp lệ/sai cú pháp/sai kiểu/thiếu trường; đối chiếu Item trước/sau |
 | Định dạng và nén dữ liệu | Cùng dataset JSON/CSV × Không nén/GZip; 1–500 hàng, số byte/tỷ lệ thật |
-| Bảo mật HTTP | Fixture reader/writer; 401/403/200; tối đa 8 request rate; Stored XSS cố định trong sandbox |
+| Bảo mật HTTP | Ba tab độc lập: xác thực/phân quyền, giới hạn yêu cầu, Stored XSS trong sandbox |
 
 Mã TN chỉ còn trong ID nội bộ/bằng chứng kỹ thuật hoặc báo cáo, không hiển thị thành tên menu, tiêu đề hoặc nhóm CSV của UI. Không khôi phục module cũ.
 
@@ -49,6 +49,8 @@ Latency browser gồm đọc body; server ms kết thúc trước ghi Event. Bro
 
 lab-reader/lab-writer là danh tính giả công khai. Probe: thiếu/sai 401, reader thiếu quyền 403, writer 200. Rate 5 trong cửa sổ cache 60 giây/danh tính, tối đa 8 request tuần tự mỗi lần UI; chạy lại sớm có thể 429 sớm. Cache chỉ trong tiến trình.
 
+Mục Bảo mật HTTP có ba tab độc lập. Xác thực cho gửi một Authorization tùy chọn hoặc chạy bốn ca fixture; Giới hạn yêu cầu cho gửi một hoặc 1–8 request tuần tự; Stored XSS tách lưu dữ liệu và tải hai iframe thành hai thao tác. Chuyển tab/Đặt lại không gửi request, không xóa cache/SQLite/log hoặc kết quả. Mỗi tab giữ kết quả và response đã nhận trong phiên; nút Xem đưa response tương ứng về Inspector mà không gửi lại. Bảng rate chỉ ghi kết quả quan sát, không gán PASS/FAIL theo ngân sách giả định; cột passed trong CSV để trống cho các lượt rate. Hướng dẫn mới: [Ba tab bảo mật](docs/BAO_MAT_BA_TAB_20261213.md).
+
 Stored XSS chỉ lưu fixture script cố định vào SQLite, đọc lại ở hai iframe; lời nhắn tự nhập luôn escape. Sandbox allow-scripts không allow-same-origin, CSP chặn mạng/form. PASS cần message từ đúng hai iframe: trước true/sau false. Không nhận HTML/script tùy ý.
 
 Kết quả và nhật ký tái dùng phần có sẵn, giữ 500 Event, UI 30 dòng, bao gồm 404 routing. Chỉ metadata, không query/headers/body/credentials; đọc log không tự ghi Event. Request bị LocalOnly chặn trước lớp đo không có Event. JSON lỗi không đổi Item nhưng Event vẫn tăng; thao tác đồng thời làm giảm độ tin cậy đối chiếu.
@@ -62,6 +64,8 @@ Xuất kết quả CSV tải các kết quả JSON/nén/bảo mật trong phiên
 ..\.venv\Scripts\python.exe -X utf8 manage.py makemigrations --check --dry-run
 node --check research/static/research.js
 node scripts/test_research_ui.cjs
+node --check research/static/security.js
+node scripts/test_security_ui.cjs
 ..\.venv\Scripts\python.exe -u -X utf8 scripts/run_isolated_lab.py --port 8016
 ```
 

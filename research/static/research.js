@@ -299,41 +299,6 @@ async function call(group,rows,name,method,path,body,expected,check=()=>true,hea
   const r=await send(method,path,body,{'Content-Type':'application/json',...headers});r.method=method;
   rows.push(addRow(group,name,typeof expected==='function'?expected(r):expected,r,check(r)));return r;
 }
-async function runSecurity(group) {
-  const rows=[];const c=(...args)=>call(group,rows,...args);
-  const identity=$('security-identity').value;
-  const count=Math.max(1,Math.min(8,Number($('security-count').value)||1));
-  const message=$('security-message').value;
-  try{
-    if(group===4){
-      for(const [label,token,expected] of [['Thiếu danh tính','',401],['Sai danh tính','invalid',401],['Reader thiếu quyền','lab-reader',403],['Writer đúng quyền','lab-writer',200]]) await c(label,'GET',api+'probe/',null,expected,()=>true,token?{Authorization:'Bearer '+token}:{});
-      let remaining;
-      for(let i=0;i<count;i++){
-        const r=await send('GET',api+'rate/',null,{Authorization:'Bearer '+identity});r.method='GET';
-        if(i===0)remaining=r.status===200?Math.max(0,6-r.data.request):0;
-        rows.push(addRow(group,'Rate '+(i+1),i<remaining?200:429,r));
-      }
-      await c('Lưu fixture SQLite','POST',api+'xss/store/',JSON.stringify({fixture:'synthetic',message}),r=>r.status===201?201:200,r=>r.data.stored===true);
-      $('xss-verdict').textContent='ĐANG CHỜ xác nhận thực thi từ hai iframe…';
-      const seen={};
-      const verdict=await new Promise(resolve=>{
-        const handler=e=>{
-          if(e.origin!=='null'||e.data?.lab!=='stored-xss'||typeof e.data.executed!=='boolean')return;
-          if(e.source===$('xss-before').contentWindow)seen.before=e.data.executed;
-          if(e.source===$('xss-after').contentWindow)seen.after=e.data.executed;
-          if('before'in seen&&'after'in seen){clearTimeout(timer);window.removeEventListener('message',handler);resolve(seen.before===true&&seen.after===false);}
-        };
-        window.addEventListener('message',handler);
-        const timer=setTimeout(()=>{window.removeEventListener('message',handler);resolve(false);},7000);
-        $('xss-before').src=api+'xss/render/?mode=vulnerable&t='+Date.now();$('xss-after').src=api+'xss/render/?mode=escaped&t='+Date.now();
-      });
-      $('xss-verdict').textContent=verdict?'PASS · Trước: thực thi; sau escape: không thực thi.':'FAIL · Không nhận đủ bằng chứng trước/sau.';
-      const xssRow={group:'TN04',case:'Stored XSS trình duyệt',expected:'trước true / sau false',actual:JSON.stringify(seen),passed:verdict,method:'GET iframe',latency_ms:'—',size_bytes:'—',note:'Xác nhận qua message từ iframe; dòng này không đo ms/bytes'};
-      rows.push(xssRow);results.push(xssRow);
-    }
-  }catch(err){$('notice').textContent=err.message;}finally{table(group,rows);await refreshEvents();}
-}
-$('security-form').addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;try{await runSecurity(4);}finally{b.disabled=false;}});
 async function refreshEvents(){try{const r=await fetch(api+'events/',{credentials:'omit'});if(!r.ok)throw Error('Không đọc được nhật ký.');const rows=await r.json();$('events').replaceChildren();$('monitor-summary').textContent=`${rows.length} request gần nhất · ${rows.filter(x=>x.status>=400).length} phản hồi lỗi · trung bình server ${rows.length?(rows.reduce((n,x)=>n+x.latency_ms,0)/rows.length).toFixed(2):'—'} ms (cả response lỗi)`;rows.slice(0,30).forEach(row=>{const tr=document.createElement('tr');[row.method,row.path,row.status,row.latency_ms,row.size_bytes].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});$('events').append(tr);});}catch(err){$('notice').textContent=err.message;}}
 $('refresh-events').addEventListener('click',refreshEvents);
 $('export-results').addEventListener('click',()=>{const keys=['group','case','expected','actual','passed','method','latency_ms','size_bytes','note'];const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+[keys,...results.map(r=>keys.map(k=>k==='group'?groupLabel(r[k]):r[k]))].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='http-experiments.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});

@@ -177,3 +177,20 @@ main{container-type:inline-size}
   #dataset-form label:nth-child(2){grid-column:auto;grid-row:auto}
   #request-form .request-bar{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Independent security tabs share the existing responsive workbench and Inspector. */
+.security-tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px}
+.security-tabs [aria-selected="true"]{background:var(--accent);color:var(--surface);font-weight:600}
+.security-route{display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,5fr);gap:10px}
+#tn04 [role="tabpanel"]>.columns,#tn04 form>.columns{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+#security-auth form>.columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#auth-headers{margin:3px 0 8px;padding:6px;max-height:100px}
+#tn04 h2{font-size:17px;margin:10px 0 6px}
+.security-results{max-height:none;margin-top:8px}
+.security-results th,.security-results td{padding:6px;font-size:13px;overflow-wrap:anywhere}
+.security-results th{white-space:nowrap}
+.security-results button{padding:3px 8px}
+#security-error:empty{display:none}
+#security-xss .panel>.columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@container(max-width:640px){#tn04 form>.columns,#security-auth form>.columns{grid-template-columns:minmax(0,1fr)}}
+@container(max-width:420px){#security-xss .panel>.columns{grid-template-columns:minmax(0,1fr)}}
