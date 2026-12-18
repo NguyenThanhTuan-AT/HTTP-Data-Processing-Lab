@@ -1,6 +1,7 @@
 # Xử lý nghiệp vụ
 import csv
 import gzip
+import hashlib
 import io
 import json
 import re
@@ -45,8 +46,8 @@ class ValidateHeaders(APIView):
                     seen = set()
                     for key, value in headers.items():
                         lower = key.lower()
-                        if lower not in ('content-type', 'authorization', 'x-lab-note'):
-                            error = 'Tên header không được hỗ trợ trong Lab. Chỉ dùng Content-Type, Authorization, X-Lab-Note.'
+                        if lower not in ('content-type', 'authorization', 'x-lab-note', 'if-none-match'):
+                            error = 'Tên header không được hỗ trợ trong Lab. Chỉ dùng Content-Type, Authorization, X-Lab-Note, If-None-Match.'
                         elif lower in seen:
                             error = 'Header bị lặp với cách viết hoa/thường khác nhau.'
                         elif not isinstance(value, str):
@@ -166,11 +167,31 @@ class Dataset(APIView):
             raw = stream.getvalue().encode('utf-8')
             content_type = 'text/csv; charset=utf-8'
         body = gzip.compress(raw, mtime=0) if encoding == 'gzip' else raw
+        etag = f'"{hashlib.sha256(f"{representation}:{encoding}:".encode("utf-8") + body).hexdigest()[:16]}"'
+        inm = request.headers.get('If-None-Match', '').strip()
+        etag_matched = inm == '*' or any(
+            tag.strip().removeprefix('W/') == etag
+            for tag in inm.split(',')
+            if tag.strip()
+        )
+        if etag_matched:
+            response = HttpResponse(status=304)
+            response['ETag'] = etag
+            response['Cache-Control'] = 'no-cache'
+            response['Vary'] = 'Accept-Encoding'
+            response['X-Lab-Uncompressed-Bytes'] = str(len(raw))
+            response['X-Lab-Encoded-Bytes'] = '0'
+            response['X-Lab-Dataset-Rows'] = str(count)
+            response['X-Lab-Cache-Status'] = 'HIT-304'
+            return response
         response = HttpResponse(body, content_type=content_type)
         response['Content-Length'] = str(len(body))
+        response['ETag'] = etag
+        response['Cache-Control'] = 'no-cache'
         response['X-Lab-Uncompressed-Bytes'] = str(len(raw))
         response['X-Lab-Encoded-Bytes'] = str(len(body))
         response['X-Lab-Dataset-Rows'] = str(count)
+        response['X-Lab-Cache-Status'] = 'MISS-200'
         response['Vary'] = 'Accept-Encoding'
         if encoding == 'gzip':
             response['Content-Encoding'] = 'gzip'

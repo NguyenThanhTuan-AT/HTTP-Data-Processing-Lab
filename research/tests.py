@@ -150,6 +150,30 @@ class ResearchTests(TestCase):
             self.assertEqual(normalized, baseline)
             self.assertEqual(len(normalized), 100)
 
+    def test_dataset_etag_and_304_not_modified(self):
+        url = '/api/research/dataset/?count=20&representation=json&encoding=identity'
+        first = self.client.get(url)
+        self.assertEqual(first.status_code, 200)
+        etag = first['ETag']
+        self.assertTrue(etag.startswith('"') and etag.endswith('"'))
+        self.assertEqual(first['Cache-Control'], 'no-cache')
+        self.assertEqual(first['X-Lab-Cache-Status'], 'MISS-200')
+        # Matching ETag returns 304 with 0-byte body.
+        cached = self.client.get(url, HTTP_IF_NONE_MATCH=etag)
+        self.assertEqual(cached.status_code, 304)
+        self.assertEqual(cached.content, b'')
+        self.assertEqual(cached['ETag'], etag)
+        self.assertEqual(cached['X-Lab-Encoded-Bytes'], '0')
+        self.assertEqual(cached['X-Lab-Cache-Status'], 'HIT-304')
+        # Different representation/encoding produces a distinct strong ETag and misses cache.
+        gzipped = self.client.get('/api/research/dataset/?count=20&representation=json&encoding=gzip', HTTP_IF_NONE_MATCH=etag)
+        self.assertEqual(gzipped.status_code, 200)
+        self.assertNotEqual(gzipped['ETag'], etag)
+        # Changed dataset content also misses cache and issues a new ETag.
+        changed = self.client.get('/api/research/dataset/?count=21&representation=json&encoding=identity', HTTP_IF_NONE_MATCH=etag)
+        self.assertEqual(changed.status_code, 200)
+        self.assertNotEqual(changed['ETag'], etag)
+
     def test_synthetic_access_control(self):
         for token, expected in [('', 401), ('bad', 401), ('lab-reader', 403), ('lab-writer', 200)]:
             with self.subTest(token=token):

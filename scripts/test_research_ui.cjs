@@ -148,6 +148,34 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   expectRatio(59);fire('keydown',{key:'Home'});expectRatio(35);assertions++;
   assert.deepEqual([el('request-view').textContent,el('response-headers').textContent,output.textContent],priorContent);
   assert.equal(calls.length,priorCalls);assertions++;
-  console.log(`PASS: ${assertions} frontend scenarios (requests, raw response, resize formatting, precision and workspace splitter).`);
+  // Exercise collapsible sidebar toggle and persistence.
+  run(source.slice(source.indexOf('function initSidebarToggle('), source.lastIndexOf('initSidebarToggle(document.documentElement')));
+  const initSidebar = run('initSidebarToggle');
+  const sbStore = new Map();
+  const sbStorage = {getItem:k=>sbStore.get(k), setItem:(k,v)=>sbStore.set(k,v)};
+  const root = {dataset:{}}, details = {open:false}, sbHandlers = {}, sbAttrs = {};
+  const toggle = {setAttribute(k,v){sbAttrs[k]=v;}, addEventListener(t,fn){sbHandlers[t]=fn;}};
+  initSidebar(root, toggle, details, sbStorage);
+  assert.equal(root.dataset.sidebar, 'expanded'); assert.equal(sbAttrs['aria-expanded'], 'true'); assertions++;
+  sbHandlers.click();
+  assert.equal(root.dataset.sidebar, 'collapsed'); assert.equal(sbAttrs['aria-expanded'], 'false');
+  assert.equal(details.open, true); assert.equal(sbStore.get('http-sidebar-collapsed'), '1'); assertions++;
+  sbHandlers.click();
+  assert.equal(root.dataset.sidebar, 'expanded'); assert.equal(sbStore.get('http-sidebar-collapsed'), '0'); assertions++;
+  // Exercise active state switching between experiment buttons and anchor links (#usage / #journal).
+  const navItems = [
+    {tagName:'BUTTON', selector:'button[data-page="tn04"]', active:true, attrs:{}, matches(s){return s===this.selector;}, classList:{toggle(c,v){if(c==='active')navItems[0].active=v;}}, setAttribute(k,v){this.attrs[k]=v;}, removeAttribute(k){delete this.attrs[k];}},
+    {tagName:'A', selector:'a[href="#usage"]', active:false, attrs:{}, matches(s){return s===this.selector;}, classList:{toggle(c,v){if(c==='active')navItems[1].active=v;}}, setAttribute(k,v){this.attrs[k]=v;}, removeAttribute(k){delete this.attrs[k];}},
+  ];
+  const prevQsa = context.document.querySelectorAll;
+  context.document.querySelectorAll = sel => sel.includes('aside nav') ? navItems : [];
+  run('setActiveNav(\'a[href="#usage"]\')');
+  assert.equal(navItems[0].active, false); assert.equal(navItems[1].active, true);
+  assert.equal(navItems[1].attrs['aria-current'], 'location'); assert.equal(navItems[0].attrs['aria-current'], undefined); assertions++;
+  run('showPage("tn04")');
+  assert.equal(navItems[0].active, true); assert.equal(navItems[1].active, false);
+  assert.equal(navItems[0].attrs['aria-current'], 'page'); assertions++;
+  context.document.querySelectorAll = prevQsa;
+  console.log(`PASS: ${assertions} frontend scenarios (requests, raw response, resize formatting, precision, workspace splitter, sidebar and active nav).`);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 

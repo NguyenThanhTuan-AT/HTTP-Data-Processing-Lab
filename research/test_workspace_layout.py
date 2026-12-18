@@ -57,3 +57,17 @@ class SharedInspectorLayoutTests(TestCase):
         parser = WorkspaceParser()
         parser.feed(response.content.decode('utf-8'))
         self.assertIn('usage', parser.parents['guide-maintenance'])
+
+    def test_compact_sidebar_icons_theme_and_clean_copy(self):
+        response = self.client.get('/')
+        html = response.content.decode('utf-8')
+        self.assertTrue(html.startswith('<!doctype html>'))
+        self.assertContains(response, 'id="sidebar-toggle"')
+        self.assertContains(response, 'href="#usage"')
+        self.assertContains(response, 'href="#journal"')
+        self.assertNotIn('LOCALHOST · DỮ LIỆU GIẢ', html)
+        self.assertNotIn('Chỉ dùng dữ liệu giả trên localhost.', html)
+        self.assertIn('<aside', html)
+        aside_html = html.split('<aside', 1)[1].split('</aside>', 1)[0]
+        self.assertIn('id="theme"', aside_html)
+        self.assertGreaterEqual(aside_html.count('<svg '), 8)

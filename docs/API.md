@@ -24,7 +24,7 @@ Các đường dẫn dưới đây tương đối so với `/api/research/`.
 | `items/ID/` | GET | ID | 200, 404 |
 | `items/ID/` | PUT, PATCH | name, quantity | 200, 400, 404 |
 | `items/ID/` | DELETE | ID | 200, 404 |
-| `dataset/` | GET | count, name, quantity, representation, encoding | 200, 400 |
+| `dataset/` | GET | count, name, quantity, representation, encoding (+ If-None-Match) | 200, 304, 400 |
 | `probe/` | GET | Authorization | 200, 401, 403 |
 | `rate/` | GET | Authorization | 200, 401, 429 |
 | `xss/payloads/` | GET, POST | source (POST) | 200, 201, 400, 409 |
@@ -44,7 +44,7 @@ Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content
 
 - Name: 1–80 ký tự; quantity: số nguyên từ 0 đến 1000.
 - CRUD tối đa 200 bản ghi; Stored XSS tối đa 500 bản ghi dữ liệu, 200 payload.
-- Dataset: count từ 1 đến 500, representation là json hoặc csv, encoding là identity hoặc gzip.
+- Dataset: count từ 1 đến 500, representation là json hoặc csv, encoding là identity hoặc gzip; trả về strong `ETag` (`Cache-Control: no-cache`) và trả `304 Not Modified` (0 byte body) khi `If-None-Match` khớp.
 - PUT yêu cầu đủ các trường có thể cập nhật; PATCH chỉ cập nhật các trường được gửi.
 - DELETE CRUD thành công trả JSON có message và id thực. ID không tồn tại trả 404.
 - Đọc và tải nhật ký không tạo Event mới.

@@ -24,7 +24,7 @@ class LocalOnly:
                 return JsonResponse({'detail': 'X-Lab-Request: research required.'}, status=403)
         response = self.get_response(request)
         response['X-Content-Type-Options'] = 'nosniff'
-        response['Cache-Control'] = 'no-store'
+        response.setdefault('Cache-Control', 'no-store')
         if not request.path.startswith('/api/research/xss/render/'):
             response['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
             response['X-Frame-Options'] = 'SAMEORIGIN'
