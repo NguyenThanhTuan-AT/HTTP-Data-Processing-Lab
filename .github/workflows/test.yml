@@ -1,3 +1,4 @@
+# Quản lý quá trình phát triển
 name: Baseline checks
 on: [push, pull_request]
 jobs:
@@ -8,7 +9,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: python -m pip install -r requirements.txt
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test
+      - run: node --check research/static/research.js
+      - run: node --check research/static/security.js
+      - run: node scripts/test_research_ui.cjs
+      - run: node scripts/test_security_ui.cjs

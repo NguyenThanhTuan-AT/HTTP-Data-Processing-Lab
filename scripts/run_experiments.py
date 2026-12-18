@@ -1,8 +1,10 @@
+# Công cụ thực nghiệm
 """Four bounded experiment groups over real localhost HTTP; standard library only."""
 import argparse
 import csv
 import gzip
 import hashlib
+from html import escape
 import io
 import json
 from pathlib import Path
@@ -157,6 +159,50 @@ def tn04():
         rows[-1]['passed'] &= 'sandbox allow-scripts;' in policy and 'allow-same-origin' not in policy and "connect-src 'none'" in policy
         rows[-1]['passed'] &= (b'&lt;script&gt;' in r['raw']) if mode == 'escaped' else (b'document.body.dataset.executed="yes"' in r['raw'])
         rows[-1]['note'] = 'HTTP/storage/CSP only; browser execution must be verified in UI'
+
+    # Current Stored XSS V2: store, retrieve, render and check the separate
+    # synthetic data API. Direct calls below are not evidence of JS execution.
+    def xss_snapshot():
+        with sqlite3.connect(isolated_db.as_uri() + '?mode=ro', uri=True) as conn:
+            return conn.execute('SELECT id,name,quantity FROM research_xssitem ORDER BY id').fetchall()
+
+    before = xss_snapshot()
+    crud_before = db_snapshot()
+    source = '<script>lab.demo("GET", {});</script>'
+    saved = call('TN04', 'V2 save', 'POST', 'xss/payloads/', 201, {'source': source})
+    payload_id = saved['data']['id']
+    with sqlite3.connect(isolated_db.as_uri() + '?mode=ro', uri=True) as conn:
+        rows[-1]['passed'] &= conn.execute('SELECT source FROM research_xsspayload WHERE id=?', (payload_id,)).fetchone() == (source,)
+    rows[-1]['passed'] &= xss_snapshot() == before
+    call('TN04', 'V2 list', 'GET', 'xss/payloads/', 200,
+         check=lambda r: any(p['id'] == payload_id and p['source'] == source for p in r['data']['payloads']))
+    for mode in ('vulnerable', 'escaped'):
+        response = call('TN04', 'V2 render ' + mode, 'GET',
+                        f'xss/render/{payload_id}/?mode={mode}&run=verification_12345678', 200)
+        policy = response['headers'].get('Content-Security-Policy', '')
+        rows[-1]['passed'] &= 'sandbox allow-scripts;' in policy and 'allow-same-origin' not in policy and "connect-src 'none'" in policy
+        expected_html = escape(source).encode() if mode == 'escaped' else b'lab.demo("GET",{});'
+        rows[-1]['passed'] &= expected_html in response['raw'] and xss_snapshot() == before
+        rows[-1]['note'] = 'HTML/CSP and SQLite only; JS execution requires actual browser'
+    call('TN04', 'V2 invalid source', 'POST', 'xss/payloads/', 400, {'source': 'not a Lab payload'})
+    call('TN04', 'V2 data list', 'GET', 'xss/data/', 200)
+    first = call('TN04', 'V2 data POST first', 'POST', 'xss/data/', 201, {'name': 'Fixture A', 'quantity': 3})['data']['id']
+    second = call('TN04', 'V2 data POST second', 'POST', 'xss/data/', 201, {'name': 'Fixture B', 'quantity': 4})['data']['id']
+    rows[-1]['passed'] &= first != second and len(xss_snapshot()) == len(before) + 2
+    call('TN04', 'V2 data PUT', 'PUT', 'xss/data/', 200, {'id': first, 'name': 'Fixture changed', 'quantity': 7},
+         check=lambda r: r['data']['name'] == 'Fixture changed' and r['data']['quantity'] == 7)
+    call('TN04', 'V2 data PATCH', 'PATCH', 'xss/data/', 200, {'id': first, 'quantity': 8},
+         check=lambda r: r['data']['name'] == 'Fixture changed' and r['data']['quantity'] == 8)
+    call('TN04', 'V2 data GET id', 'GET', f'xss/data/?id={first}', 200, check=lambda r: r['data']['quantity'] == 8)
+    call('TN04', 'V2 data delete list', 'DELETE', f'xss/data/?ids={first},{second}', 200, check=lambda r: r['data']['deleted'] == 2)
+    rows[-1]['passed'] &= xss_snapshot() == before
+    call('TN04', 'V2 data delete all', 'DELETE', 'xss/data/?all=true', 200)
+    rows[-1]['passed'] &= not xss_snapshot()
+    call('TN04', 'V2 data reset', 'POST', 'xss/data/reset/', 200, {'confirm': True},
+         check=lambda r: len(r['data']['items']) == 3)
+    rows[-1]['passed'] &= len(xss_snapshot()) == 3 and db_snapshot() == crud_before
+    call('TN04', 'V2 payload survives reset', 'GET', 'xss/payloads/', 200,
+         check=lambda r: any(p['id'] == payload_id for p in r['data']['payloads']))
 
 
 failure = None

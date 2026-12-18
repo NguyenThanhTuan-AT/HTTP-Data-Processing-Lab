@@ -1,0 +1,89 @@
+<details id="usage" class="documentation">
+<summary>Hướng dẫn sử dụng</summary>
+<div class="guide-content">
+<p>Thực nghiệm trên localhost với dữ liệu giả. Kết quả phụ thuộc dữ liệu và trạng thái hiện tại của Lab.</p>
+<details class="guide-card" open>
+<summary>Bắt đầu và đọc HTTP Inspector</summary>
+<ol>
+<li>Chọn thực nghiệm ở thanh bên, chỉnh đầu vào và bấm nút gửi hoặc đo.</li>
+<li>Đọc Method, status, thời gian và số byte tại Inspector. Request hiển thị thông tin do Lab cấu hình; Response headers và Response body phản ánh phản hồi nhận được.</li>
+<li>Kéo thanh dọc giữa hai khung để ưu tiên vùng thao tác hoặc Inspector; nhấp đúp để về tỷ lệ mặc định. Cuộn trong từng ô để xem nội dung dài.</li>
+<li>Bật/tắt Định dạng JSON dễ đọc để chuyển giữa body đã định dạng và nguyên văn. Trình duyệt tự giải nén GZip trước khi hiển thị body.</li>
+<li>Xem Kết quả và nhật ký; xuất CSV trước khi tải lại trang nếu cần giữ kết quả của phiên.</li>
+</ol>
+<p class="hint">Thời gian trình duyệt gồm thời gian nhận và đọc body; thời gian server đo tại backend. Các header do trình duyệt quản lý không nhất thiết xuất hiện trong Request của Lab.</p>
+</details>
+<details class="guide-card">
+<summary>1. Ứng dụng xử lý dữ liệu — Methods và CRUD</summary>
+<p>Thực hiện lần lượt các request trên bảng Item của SQLite:</p>
+<div class="table-wrap guide-table"><table><thead><tr><th>Method</th><th>Endpoint / Body</th><th>Kết quả mong đợi</th></tr></thead><tbody>
+<tr><td>GET</td><td><code>/api/research/items/</code></td><td>200 — đọc danh sách hiện có.</td></tr>
+<tr><td>POST</td><td><code>/api/research/items/</code><br><code>{"name":"USB","quantity":5}</code></td><td>201 — tạo bản ghi; lấy ID từ response.</td></tr>
+<tr><td>GET</td><td><code>/api/research/items/&lt;id&gt;/</code></td><td>200 — đọc bản ghi vừa tạo.</td></tr>
+<tr><td>PUT</td><td><code>/api/research/items/&lt;id&gt;/</code><br><code>{"name":"USB mới","quantity":10}</code></td><td>200 — thay thế name và quantity.</td></tr>
+<tr><td>PATCH</td><td><code>/api/research/items/&lt;id&gt;/</code><br><code>{"quantity":7}</code></td><td>200 — chỉ cập nhật quantity.</td></tr>
+<tr><td>DELETE</td><td><code>/api/research/items/&lt;id&gt;/</code></td><td>200 — xóa bản ghi; GET lại ID trả 404.</td></tr>
+</tbody></table></div>
+<p>Thay <code>&lt;id&gt;</code> bằng ID thực tế. Thử lọc bằng <code>/api/research/items/?q=USB&amp;min_quantity=2</code>. POST, PUT, PATCH sử dụng Content-Type: application/json. GET và DELETE không gửi body trong trình soạn của Lab.</p>
+<p>Đổi Method hoặc bấm <strong>Đặt lại</strong> chỉ nạp mẫu đầu vào, không hoàn tác dữ liệu.</p>
+</details>
+<details class="guide-card">
+<summary>2. Kiểm tra dữ liệu JSON</summary>
+<ol><li>Chọn Hợp lệ, bấm Gửi JSON. POST thành công (201) và số Item tăng một.</li><li>Thử lần lượt Sai cú pháp, Sai kiểu và Thiếu trường. Backend trả 400: sai cú pháp thuộc parsing; sai kiểu và thiếu trường thuộc validation.</li><li>Đọc lỗi trong Response body và dòng đối chiếu Item trước/sau. Với mẫu lỗi, Item không đổi nếu không có thao tác đồng thời.</li></ol>
+<p class="hint">Lab gửi GET kiểm tra trước, POST body nguyên văn và GET kiểm tra sau. Inspector hiển thị lại response của POST; một lượt có thể tạo nhiều Event dù POST thất bại.</p>
+</details>
+<details class="guide-card">
+<summary>3. Định dạng và nén dữ liệu</summary>
+<ol><li>Chọn 100 bản ghi, giữ nguyên tên và quantity = 3.</li><li>Đo đủ bốn tổ hợp: JSON không nén, JSON GZip, CSV không nén, CSV GZip.</li><li>So sánh Content-Type, Content-Encoding (nếu có), X-Lab-Uncompressed-Bytes, X-Lab-Encoded-Bytes và bảng kết quả đo.</li><li>Thử tăng số bản ghi (tối đa 500), đo lại cùng các tổ hợp. Lặp phép đo khi đánh giá độ trễ.</li></ol>
+<p>Tiết kiệm (%) = (1 − encoded bytes / uncompressed bytes) × 100. Không gồm headers và TCP. Dataset được sinh theo yêu cầu, không thêm Item vào SQLite.</p>
+</details>
+<details class="guide-card">
+<summary>4. Bảo mật HTTP — Xác thực và phân quyền</summary>
+<p>Chọn tab Xác thực và phân quyền; bấm Kiểm tra tất cả hoặc gửi từng ca tới API probe:</p>
+<div class="table-wrap guide-table"><table><thead><tr><th>Ca kiểm tra</th><th>Status</th><th>Ý nghĩa</th></tr></thead><tbody><tr><td>Thiếu xác thực</td><td>401</td><td>Không gửi thông tin xác thực.</td></tr><tr><td>Sai xác thực</td><td>401</td><td>Thông tin không hợp lệ.</td></tr><tr><td>Reader thiếu quyền</td><td>403</td><td>Danh tính hợp lệ nhưng thiếu quyền.</td></tr><tr><td>Writer đủ quyền</td><td>200</td><td>Được phép truy cập dữ liệu giả.</td></tr></tbody></table></div>
+<p>Chọn Xem tại hàng kết quả để đọc lại request/response. Chỉ dùng danh tính giả, không dùng token hoặc mật khẩu thật.</p>
+</details>
+<details class="guide-card">
+<summary>5. Bảo mật HTTP — Giới hạn yêu cầu</summary>
+<ol><li>Chọn danh tính lab-reader hoặc lab-writer, đặt số request = 8.</li><li>Bấm Gửi tuần tự. Với bộ đếm mới, năm request đầu nhận 200, request vượt giới hạn nhận 429.</li><li>Đối chiếu request/limit trong body và Retry-After tại response 429.</li><li>Đợi hết cửa sổ 60 giây hoặc khởi động lại server cục bộ để bắt đầu với cache tiến trình mới. Mỗi danh tính có bộ đếm riêng.</li></ol>
+<p>Đặt lại đầu vào hay tải lại trình duyệt không xóa bộ đếm server. Nếu đã có request trước đó, 429 có thể xuất hiện sớm hơn.</p>
+</details>
+<details class="guide-card">
+<summary>6. Bảo mật HTTP — Stored XSS</summary>
+<ol><li>Chọn mẫu GET, POST, PUT, PATCH, DELETE hoặc CUSTOM; chỉnh tham số dữ liệu giả nếu muốn. CUSTOM kết hợp tối đa 20 thao tác theo cú pháp Lab.</li><li>Bấm Lưu payload. Server ghi source vào SQLite và trả 201. Lưu source chưa làm thay đổi bảng XssItem.</li><li>Chọn payload đã lưu. Ghi nhận dữ liệu hiện tại, bấm Có escape: source được xử lý thành văn bản, không kích hoạt thao tác dữ liệu.</li><li>Bấm Không escape với cùng payload. Kiểm tra dữ liệu giả và kết quả HTTP thực tế: GET đọc, POST tạo, PUT/PATCH sửa, DELETE xóa.</li><li>Xem bảng đối chiếu; dùng Xem HTML Response để phân biệt HTML trả về với kết quả thực thi. Inspector hiển thị HTML dưới dạng văn bản, không chạy HTML đó.</li></ol>
+<p>Hai chế độ đọc cùng source từ SQLite. Có escape không hoàn tác ảnh hưởng đã lưu của Không escape. XssItem tách biệt với Item của CRUD chính. POST cộng dồn tối đa 500 bản ghi; tối đa 200 payload đã lưu. Lab cô lập thực nghiệm và không chạy JavaScript tùy ý.</p>
+<p>Để trở về ba bản ghi mẫu, mở menu <strong>⋯</strong> ở Dữ liệu ứng dụng, chọn Khởi tạo lại dữ liệu mẫu rồi xác nhận. Payload đã lưu, Item và log cũ được giữ lại.</p>
+</details>
+<details class="guide-card">
+<summary>7. Kết quả, nhật ký và xử lý lỗi</summary>
+<ul><li>Xuất kết quả CSV: lưu kết quả thực nghiệm tích lũy trong phiên trang hiện tại.</li><li>Tải log CSV: tải nhật ký request trong SQLite (tối đa 500 Event gần nhất; giao diện hiện 30 dòng).</li><li>Làm mới: đọc lại log, không xóa log. Event không lưu query, headers hoặc body; đọc/tải log không tạo Event mới.</li></ul>
+<div class="table-wrap guide-table"><table><thead><tr><th>Hiện tượng</th><th>Cách hiểu / xử lý</th></tr></thead><tbody><tr><td>400 / 415</td><td>Kiểm tra cú pháp JSON, trường dữ liệu hoặc Content-Type. Header editor sai được gửi tới helper riêng, không phải API đích.</td></tr><tr><td>404 / 405</td><td>Kiểm tra đường dẫn, ID tồn tại và Method được hỗ trợ.</td></tr><tr><td>401 / 403 / 429</td><td>Kiểm tra xác thực, quyền hoặc giới hạn request.</td></tr><tr><td>Không có HTTP status</td><td>Request bị chặn ở client hoặc không nhận được response; kiểm tra phạm vi /api/research/ và kết nối localhost.</td></tr></tbody></table></div>
+</details>
+<details class="guide-card" id="guide-maintenance">
+<summary>8. Quản lý SQLite — xóa log hoặc đặt lại dữ liệu</summary>
+<p>Thao tác bằng PowerShell tại thư mục <strong>HTTP-Data-Processing-Lab</strong>, dùng Python của môi trường .venv. Dừng server bằng Ctrl+C; xuất CSV nếu cần lưu kết quả.</p>
+<h3>Chỉ xóa nhật ký HTTP (giữ dữ liệu và payload)</h3>
+<p>Sử dụng lệnh quản trị Lab. Có thể xem trợ giúp bằng <code>python manage.py lab --help</code>. Sao lưu database trước nếu cần giữ nhật ký.</p>
+<pre><code>python manage.py lab logs all
+python manage.py lab logs 7
+python manage.py lab logs 2</code></pre>
+<p>Lần lượt xóa tất cả, xóa log cũ hơn 7 ngày hoặc cũ hơn 2 ngày. Thay số ngày bằng số nguyên dương bất kỳ; tính từ thời điểm chạy lệnh (mỗi ngày 24 giờ). Nhập YES để xác nhận hoặc thêm <code>--yes</code> vào cuối lệnh để chạy không hỏi lại.</p>
+<p>Khởi động lại server và bấm Làm mới tại Kết quả và nhật ký. Request mới sẽ tạo Event bình thường. File CSV đã tải và nội dung console không bị xóa theo bảng Event.</p>
+<h3>Xóa dữ liệu CRUD và đặt lại ID</h3>
+<pre><code>python manage.py lab crud clear
+python manage.py lab crud id
+python manage.py lab crud reset</code></pre>
+<ul><li><code>crud clear</code>: xóa mọi Item, giữ nguyên bộ đếm ID.</li><li><code>crud id</code>: đặt ID tiếp theo về 1, chỉ cho phép khi bảng Item đã trống.</li><li><code>crud reset</code>: xóa mọi Item và đặt lại ID trong một lệnh.</li></ul>
+<p class="guide-warning">Các lệnh CRUD chỉ tác động bảng Item; không xóa Event, dữ liệu Stored XSS hay payload. Không đặt lại ID khi còn bản ghi vì có thể gây nhầm tham chiếu.</p>
+<h3>Đặt lại toàn bộ database (bắt đầu lại Lab)</h3>
+<p class="guide-warning">Toàn bộ Item, payload, XssItem và Event sẽ không còn trong database đang dùng. File cũ được đổi tên làm bản sao lưu, không xóa vĩnh viễn. Chỉ thực hiện khi server đã dừng, không có tiến trình giữ SQLite; nếu còn file -wal/-shm/-journal, không đổi tên riêng file chính.</p>
+<pre><code>$backup = '.\research-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.sqlite3'
+Move-Item -LiteralPath .\research.sqlite3 -Destination $backup -ErrorAction Stop
+python manage.py migrate</code></pre>
+<p>Chỉ khi lệnh đổi tên và migrate đều thành công, khởi động lại server:</p>
+<pre><code>python manage.py runserver 127.0.0.1:8000</code></pre>
+<p>Sau khi migrate thành công, database mới có bảng Item trống, ba bản ghi XssItem mẫu (Laptop, Bàn phím, Màn hình), không có payload hoặc Event cũ. Nếu migrate báo lỗi, dừng lại và giữ bản sao lưu.</p>
+<p class="hint">Không xóa migrations. Không dùng flush nếu muốn seed trong migration tự chạy lại. Đặt lại form không phải đặt lại DB; tải lại trang chỉ làm mới kết quả của phiên trang, không xóa dữ liệu đã lưu.</p>
+</details>
+</div>
+</details>

@@ -1,0 +1,90 @@
+from datetime import timedelta
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command, CommandError
+from django.test import TestCase
+from django.utils import timezone
+
+from research.models import Event, Item, StoredDemo, XssItem, XssPayload
+
+
+class MaintenanceTests(TestCase):
+    def setUp(self):
+        self.now = timezone.now()
+        self.item = Item.objects.create(name='CRUD item', quantity=3)
+        self.xss_items = list(XssItem.objects.values_list('id', 'name', 'quantity'))
+        self.payload = XssPayload.objects.create(method='GET', source='fixture')
+        self.legacy = StoredDemo.objects.create(payload='fixture')
+
+    def event(self, age):
+        event = Event.objects.create(method='GET', path='/api/research/items/', status=200,
+                                     latency_ms=1, size_bytes=5)
+        Event.objects.filter(pk=event.pk).update(created_at=self.now - age)
+        return event
+
+    def command(self, *args, yes=True):
+        output = StringIO()
+        call_command('lab', *args, stdout=output, yes=yes)
+        return output.getvalue()
+
+    def assert_xss_preserved(self):
+        self.assertEqual(list(XssItem.objects.values_list('id', 'name', 'quantity')), self.xss_items)
+        self.assertTrue(XssPayload.objects.filter(pk=self.payload.pk).exists())
+        self.assertTrue(StoredDemo.objects.filter(pk=self.legacy.pk).exists())
+
+    def test_logs_all_preserves_crud_and_xss(self):
+        self.event(timedelta(days=1))
+        self.event(timedelta(days=8))
+        self.command('logs', 'all')
+        self.assertFalse(Event.objects.exists())
+        self.assertTrue(Item.objects.filter(pk=self.item.pk).exists())
+        self.assert_xss_preserved()
+
+    def test_logs_days_uses_exact_time_cutoff(self):
+        old = self.event(timedelta(days=2, seconds=1))
+        boundary = self.event(timedelta(days=2))
+        recent = self.event(timedelta(days=1))
+        with patch('research.management.commands.lab.timezone.now', return_value=self.now):
+            self.command('logs', '2')
+        self.assertFalse(Event.objects.filter(pk=old.pk).exists())
+        self.assertEqual(set(Event.objects.values_list('pk', flat=True)), {boundary.pk, recent.pk})
+        self.assert_xss_preserved()
+
+    def test_crud_clear_keeps_sequence_and_other_tables(self):
+        event = self.event(timedelta())
+        self.command('crud', 'clear')
+        self.assertFalse(Item.objects.exists())
+        new_item = Item.objects.create(name='new', quantity=1)
+        self.assertGreater(new_item.pk, self.item.pk)
+        self.assertTrue(Event.objects.filter(pk=event.pk).exists())
+        self.assert_xss_preserved()
+
+    def test_crud_reset_clears_and_restarts_sequence(self):
+        event = self.event(timedelta())
+        self.command('crud', 'reset')
+        self.assertFalse(Item.objects.exists())
+        self.assertEqual(Item.objects.create(name='new', quantity=1).pk, 1)
+        self.assertTrue(Event.objects.filter(pk=event.pk).exists())
+        self.assert_xss_preserved()
+
+    def test_id_only_requires_empty_table(self):
+        with self.assertRaises(CommandError):
+            self.command('crud', 'id')
+        self.assertTrue(Item.objects.filter(pk=self.item.pk).exists())
+        self.command('crud', 'clear')
+        self.command('crud', 'id')
+        self.assertEqual(Item.objects.create(name='new', quantity=1).pk, 1)
+        self.assert_xss_preserved()
+
+    def test_cancellation_and_invalid_arguments_do_not_delete(self):
+        self.event(timedelta(days=10))
+        with patch('builtins.input', return_value='NO'):
+            self.command('logs', 'all', yes=False)
+            self.command('crud', 'reset', yes=False)
+        for args in [('logs', '0'), ('logs', '-1'), ('logs', 'bad'), ('crud', 'bad')]:
+            with self.subTest(args=args), self.assertRaises(CommandError):
+                self.command(*args)
+        self.assertEqual(Event.objects.count(), 1)
+        self.assertTrue(Item.objects.filter(pk=self.item.pk).exists())
+        self.assert_xss_preserved()

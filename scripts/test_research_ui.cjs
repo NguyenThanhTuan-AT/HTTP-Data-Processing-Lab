@@ -1,3 +1,4 @@
+// Công cụ thực nghiệm
 // Execute the real request editor logic with deterministic DOM/fetch boundaries.
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -107,6 +108,46 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   el('pretty-json').checked=true;run('renderResponseBody()');assert.equal(output.textContent,originalJSON);assertions++;
   outputHeight=160;run('renderResponseBody()');assert(output.textContent.includes('\n'));assert(output.textContent.includes('9007199254740993'));assertions++;
   el('pretty-json').checked=false;run('renderResponseBody()');assert.equal(output.textContent,originalJSON);assertions++;
-  console.log(`PASS: ${assertions} frontend scenarios (requests, raw response, resize formatting, invalid JSON and precision).`);
+  // Exercise the actual shared splitter with deterministic pointer/keyboard geometry.
+  run(source.slice(source.indexOf('function initWorkspaceDivider('), source.lastIndexOf("initWorkspaceDivider($('lab-workspace')")));
+  const initDivider = run('initWorkspaceDivider');
+  const values = new Map(), classes = new Set(), saved = new Map();
+  const workspace = {clientWidth:1018, style:{setProperty:(key,value)=>values.set(key,value)},
+    classList:{add:value=>classes.add(value), remove:value=>classes.delete(value)}};
+  const storage = {getItem:key=>saved.get(key), setItem:(key,value)=>saved.set(key,value)};
+  function newDivider(store = storage) {
+    const handlers = {}, attrs = {};
+    const divider = {offsetWidth:18, handlers, attrs, capture:null, focus(){},
+      setPointerCapture(id){this.capture=id;}, setAttribute(key,value){attrs[key]=value;},
+      addEventListener(type,fn){handlers[type]=fn;}};
+    initDivider(workspace, divider, store); return divider;
+  }
+  let divider = newDivider();
+  const fire = (type, props={}) => divider.handlers[type]({type, button:0, pointerId:1, clientX:0, preventDefault(){}, ...props});
+  const expectRatio = ratio => {
+    assert.equal(values.get('--workspace-left'), `${ratio}fr`);
+    assert.equal(values.get('--workspace-right'), `${100-ratio}fr`);
+    assert.equal(divider.attrs['aria-valuenow'], String(ratio));
+  };
+  expectRatio(59);assertions++;
+  const priorContent = [el('request-view').textContent,el('response-headers').textContent,output.textContent];
+  const priorCalls = calls.length;
+  fire('pointerdown',{clientX:590});fire('pointermove',{clientX:490});expectRatio(49);
+  assert(classes.has('is-resizing'));assert.equal(divider.capture,1);assertions++;
+  fire('pointermove',{clientX:0,pointerId:2});expectRatio(49);assertions++;
+  fire('pointerup',{clientX:0});expectRatio(35);assert(!classes.has('is-resizing'));assertions++;
+  divider=newDivider();expectRatio(35);assertions++;
+  fire('keydown',{key:'ArrowRight'});expectRatio(40);assertions++;
+  fire('keydown',{key:'End'});expectRatio(65);assertions++;
+  fire('keydown',{key:'ArrowRight'});expectRatio(65);assertions++;
+  fire('dblclick');expectRatio(59);assertions++;
+  fire('pointerdown',{clientX:590});fire('pointermove',{clientX:600});fire('pointercancel');
+  expectRatio(60);assert(!classes.has('is-resizing'));assertions++;
+  divider.offsetWidth=0;fire('pointerdown');fire('pointermove',{clientX:-100});expectRatio(60);assertions++;
+  divider=newDivider({getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}});
+  expectRatio(59);fire('keydown',{key:'Home'});expectRatio(35);assertions++;
+  assert.deepEqual([el('request-view').textContent,el('response-headers').textContent,output.textContent],priorContent);
+  assert.equal(calls.length,priorCalls);assertions++;
+  console.log(`PASS: ${assertions} frontend scenarios (requests, raw response, resize formatting, precision and workspace splitter).`);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 

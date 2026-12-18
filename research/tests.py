@@ -1,3 +1,4 @@
+# Kiểm thử tự động
 import csv
 import gzip
 import io
@@ -78,7 +79,7 @@ class ResearchTests(TestCase):
         self.assertEqual(html.count('id="request-form"'), 1)
         for code in ['TN01', 'TN02', 'TN03', 'TN04']:
             self.assertNotIn(code, html)
-        for text in ['Kiểm tra dữ liệu JSON', 'Định dạng và nén dữ liệu', 'Bảo mật HTTP', 'href="#journal"', 'Cách sử dụng']:
+        for text in ['Kiểm tra dữ liệu JSON', 'Định dạng và nén dữ liệu', 'Bảo mật HTTP', 'href="#journal"', 'Hướng dẫn sử dụng']:
             self.assertIn(text, html)
 
     def test_crud_and_query(self):

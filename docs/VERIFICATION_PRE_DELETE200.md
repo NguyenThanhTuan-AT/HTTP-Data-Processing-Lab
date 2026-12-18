@@ -1,3 +1,4 @@
+<!-- Tài liệu kỹ thuật -->
 > BẰNG CHỨNG LỊCH SỬ trước đổi hợp đồng DELETE 200; không dùng làm mô tả hiện tại.
 
 # Biên bản kiểm chứng bản local hoàn thiện — 11/12/2026

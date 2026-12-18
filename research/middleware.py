@@ -1,3 +1,4 @@
+# Bảo vệ và đo lường
 from time import perf_counter
 from django.http import JsonResponse
 from .models import Event

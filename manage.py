@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+# Khởi động và quản lý Django
 import os
 import sys
 

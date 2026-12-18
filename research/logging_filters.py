@@ -1,3 +1,4 @@
+# Mã nguồn ứng dụng
 import logging
 from urllib.parse import urlsplit
 

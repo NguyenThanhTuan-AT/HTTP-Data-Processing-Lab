@@ -1,3 +1,4 @@
+// CSS và JavaScript
 'use strict';
 const $ = id => document.getElementById(id);
 const api = '/api/research/';
@@ -200,6 +201,8 @@ function safeBody(text) {return protectText(text);}
 function showPage(name) {
   document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==name);
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+  // Return to the workspace after visiting the journal or guide below it.
+  if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo({top:0,behavior:'auto'});
 }
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 function clearInspector(message) {
@@ -304,8 +307,8 @@ $('refresh-events').addEventListener('click',refreshEvents);
 $('export-results').addEventListener('click',()=>{const keys=['group','case','expected','actual','passed','method','latency_ms','size_bytes','note'];const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+[keys,...results.map(r=>keys.map(k=>k==='group'?groupLabel(r[k]):r[k]))].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='http-experiments.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 refreshEvents();
 
-// Inspector is shared by every task, as is the CRUD request form.
-$('inspector-host').append($('metrics').parentElement);
+// A single Inspector is placed in the shared workspace directly by the template.
+
 const samples={valid:'{"name":"Mẫu JSON","quantity":2}',malformed:'{"name":"Mẫu JSON",',type:'{"name":"Mẫu JSON","quantity":"abc"}',missing:'{"name":"Mẫu JSON"}'};
 $('json-sample').addEventListener('change',()=>{$('json-body').value=samples[$('json-sample').value];resizeJSONEditor($('json-body'));});
 $('json-form').addEventListener('reset',()=>{setTimeout(()=>{$('json-body').value=samples.valid;resizeJSONEditor($('json-body'));},0);});
@@ -344,4 +347,63 @@ $('dataset-form').addEventListener('submit',async e=>{
 });
 $('theme').addEventListener('click',()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';localStorage.setItem('http-theme',document.documentElement.dataset.theme);});
 document.documentElement.dataset.theme=localStorage.getItem('http-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+
+// One layout preference shared by every experiment, independent of HTTP data.
+function initWorkspaceDivider(workspace, divider, storage) {
+  const key = 'http-workspace-left-ratio';
+  const initial = 59, min = 35, max = 65;
+  let ratio = initial, drag = null;
+  function setRatio(value, persist = false) {
+    ratio = Math.round(Math.max(min, Math.min(max, Number.isFinite(value) ? value : initial)));
+    workspace.style.setProperty('--workspace-left', `${ratio}fr`);
+    workspace.style.setProperty('--workspace-right', `${100 - ratio}fr`);
+    divider.setAttribute('aria-valuenow', String(ratio));
+    divider.setAttribute('aria-valuetext', `Trái ${ratio}%, phải ${100 - ratio}%`);
+    if (persist) {
+      try { storage.setItem(key, String(ratio)); } catch { /* Layout still works without storage. */ }
+    }
+  }
+  let saved = initial;
+  try { saved = Number.parseFloat(storage.getItem(key)); } catch { /* Use default. */ }
+  setRatio(saved);
+
+  divider.addEventListener('pointerdown', event => {
+    const width = workspace.clientWidth - divider.offsetWidth;
+    if (event.button !== 0 || drag || !divider.offsetWidth || width <= 0) return;
+    event.preventDefault();
+    divider.focus({preventScroll: true});
+    divider.setPointerCapture(event.pointerId);
+    drag = {id: event.pointerId, x: event.clientX, ratio, width};
+    workspace.classList.add('is-resizing');
+  });
+  function move(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    setRatio(drag.ratio + (event.clientX - drag.x) / drag.width * 100);
+  }
+  function finish(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (event.type === 'pointerup') move(event);
+    drag = null;
+    workspace.classList.remove('is-resizing');
+    setRatio(ratio, true);
+  }
+  divider.addEventListener('pointermove', move);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => divider.addEventListener(type, finish));
+  divider.addEventListener('dblclick', () => setRatio(initial, true));
+  divider.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 10 : 5;
+    const next = {ArrowLeft: ratio - step, ArrowRight: ratio + step, Home: min, End: max, Enter: initial};
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault();
+    setRatio(next[event.key], true);
+  });
+}
+initWorkspaceDivider($('lab-workspace'), $('workspace-divider'), localStorage);
+
+// Navigating to the guide should reveal its contents, not just its summary.
+document.querySelector('nav a[href="#usage"]').addEventListener('click', () => { $('usage').open = true; });
+if (location.hash === '#usage' || location.hash === '#guide-maintenance') {
+  $('usage').open = true;
+  if (location.hash === '#guide-maintenance') $('guide-maintenance').open = true;
+}
 

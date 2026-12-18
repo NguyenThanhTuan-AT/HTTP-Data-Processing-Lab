@@ -1,3 +1,4 @@
+<!-- Tài liệu kỹ thuật -->
 # Phiên kiểm chứng dùng cho báo cáo Nhóm 05
 
 Hợp đồng hiện tại: DELETE thành công trả HTTP 200 và JSON `{"message":"Đã xóa bản ghi thành công.","id":ID thực}`. GET/PUT/PATCH/DELETE ID thiếu trả 404; GET collection rỗng trả 200. Đây là hợp đồng trong mã nguồn, README, API.md và các bộ kiểm thử hiện tại. Những tài liệu kiểm chứng phiên trước có response `detail` được giữ như lịch sử, không dùng thay kết quả hiện tại.

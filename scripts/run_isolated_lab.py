@@ -1,3 +1,4 @@
+# Công cụ thực nghiệm
 """Start localhost verification with a newly created database, never the user's DB."""
 import argparse
 from datetime import datetime

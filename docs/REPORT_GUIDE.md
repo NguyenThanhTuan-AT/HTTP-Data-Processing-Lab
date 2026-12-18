@@ -1,27 +1,24 @@
-# Hướng dẫn báo cáo ba chương
+# Hướng dẫn viết báo cáo và thuyết trình
 
-## Chương 1. Cơ sở lý thuyết và bài toán
+## Chương 1 — Cơ sở lý thuyết
 
-Trình bày request/response, methods/status, query/header/body, parsing/validation/serialization, CRUD, CSV và GZip. Giới thiệu Stored XSS, output escaping, auth/access control và rate limiting vừa đủ dùng. Chốt localhost, dữ liệu giả và đúng bốn thực nghiệm; monitoring chỉ cung cấp bằng chứng. Câu hỏi: request thay đổi DB ra sao, lỗi bị chặn đúng không, nén giảm bao nhiêu byte, biện pháp bảo mật thể hiện qua phản hồi và hành vi trình duyệt thế nào?
+HTTP method, status, headers, body; JSON parsing/validation, CRUD, CSV/GZip; xác thực/phân quyền, giới hạn yêu cầu, Stored XSS và output escaping. Phạm vi localhost, dữ liệu giả, bốn nhóm nghiên cứu; monitoring chỉ thu bằng chứng.
 
-## Chương 2. Phân tích, thiết kế và xây dựng
+## Chương 2 — Phân tích, thiết kế và xây dựng
 
-Mô tả Client → Django/DRF → SQLite → response; schema và API trong API.md. Giải thích validation trước save, PUT/PATCH, query cơ bản, fixture cùng dataset, sandbox cô lập và danh tính giả. Minh họa sidebar và Inspector tích hợp. Chọn đoạn mã giải thích luồng xử lý thay vì chép toàn chương trình.
+Trình duyệt → Django/DRF → SQLite → response. Giải thích API, model, middleware LocalOnly/Measurement, Inspector, kiểm tra headers riêng, dataset và các phép bảo mật. Phân biệt Item CRUD, XssPayload và XssItem; Stored XSS V2 dùng một iframe sandbox ẩn, CSP, kiểm chứng postMessage và API dữ liệu giả do trang chính gọi. Không mô tả hai iframe của bản cũ như bản hiện tại.
 
-## Chương 3. Thực nghiệm và đánh giá
+## Chương 3 — Thực nghiệm
 
-Ghi thời điểm, OS, Python/Django/DRF, địa chỉ localhost, công cụ, dataset, trạng thái cache. Giữ CSV từng lượt, không sửa số liệu cho khớp expected.
+| Nhóm | Bằng chứng nên thu |
+|---|---|
+| Methods/CRUD | POST 201 và ID thực, GET/PUT/PATCH/DELETE 200, GET ID đã xóa 404; query |
+| JSON | Mẫu hợp lệ và lỗi 400/415, bảng Item trước/sau |
+| Định dạng/nén | Bốn lần đo cùng dataset; body bytes, Content-Encoding, tỷ lệ tiết kiệm |
+| Bảo mật HTTP | Probe 401/401/403/200; rate 5×200 rồi 3×429 với cache mới; Stored XSS V2 cùng payload, hai chế độ, dữ liệu trước/sau và các request thực tế |
 
-| Bài | Bằng chứng | Kết luận cần kiểm chứng |
-|---|---|---|
-| TN01 | POST/GET/PUT/PATCH/query/DELETE và id | method/status đúng; dữ liệu đọc lại khớp |
-| TN02 | input lỗi, expected/actual, SQLite trước/sau | 400/415 đúng; bảng Item không đổi |
-| TN03 | định dạng/encoding/headers/raw/decoded bytes | cùng dữ liệu; so kích thước có đơn vị |
-| TN04 | 401/403/200, 8 status rate, hai iframe | quyền/giới hạn đúng; trước chạy, sau không chạy |
+Ghi môi trường, thời gian, cấu hình dataset/cache, kết quả thực tế và kỳ vọng. Chụp giao diện có Inspector, log CSV, bảng kết quả. Sử dụng lệnh bảo trì khi cần khởi đầu lại, không làm mất bằng chứng chưa xuất.
 
-400/429 có thể PASS khi đúng expected. Không gọi kiểm tra CSP qua Python là bằng chứng thực thi script. Không dùng decoded bytes của fetch làm byte nén. Latency server và client khác nhau; không suy rộng hiệu năng từ một lượt local.
+## Đánh giá
 
-Ảnh: Inspector, TN02 DB không đổi, TN03 byte/tỷ lệ, TN04 trước/sau; không chụp dữ liệu cũ/tài khoản. Kết quả thật ở VERIFICATION.md. Thảo luận giới hạn runserver, cache tiến trình, fixture nhỏ và số lần lặp. Phần đề xuất tương lai phải phân biệt với chức năng đã xây.
-
-
-Lưu ý giao diện hiện tại: Methods/CRUD (mã nghiên cứu TN01) nằm ngay trong Ứng dụng xử lý dữ liệu, không có trang riêng. Ba menu thực nghiệm là Kiểm tra dữ liệu JSON, Định dạng và nén dữ liệu, Bảo mật HTTP. Mã TN trong báo cáo là định danh nghiên cứu, không phải nhãn trên UI. Dùng số liệu mới tại VERIFICATION.md và CSV cô lập; không trộn số đo lịch sử.
+400/429 có thể là kết quả đúng kỳ vọng. Có escape không hoàn tác thao tác đã lưu. HTTP/SQLite/CSP kiểm chứng không đồng nghĩa đã quan sát JS chạy trong browser. Không dùng decoded bytes cho byte nén; không suy rộng benchmark local hay danh tính fixture thành hệ thống tài khoản/RBAC production. Dùng [VERIFICATION.md](VERIFICATION.md) cho kết quả hiện tại; phiên cũ chỉ mang tính lịch sử.
