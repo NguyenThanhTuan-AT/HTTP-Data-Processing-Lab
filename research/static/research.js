@@ -46,11 +46,11 @@ function updateHeaderFeedback() {
 function updateBodyFeedback() {
   const field = $('body'), note = $('body-note');
   field.setAttribute('aria-invalid', 'false');note.className = 'hint';
-  if (field.disabled) {note.textContent = `${$('method').value} không gửi request body; ô này được tạm khóa.`;return;}
+  if (field.disabled) {note.textContent = '';return;}
   let message = '';
   let invalid = false;
-  if (!field.value.trim()) {message = 'Request body đang trống. Vẫn có thể gửi để xem server xử lý dữ liệu rỗng.';invalid = true;}
-  else {try {JSON.parse(field.value);} catch {invalid = true;message = 'Request body sai cú pháp JSON. Kiểm tra dấu nháy kép, dấu hai chấm, dấu phẩy và cặp ngoặc {}; không đặt dấu phẩy sau phần tử cuối.';}}
+  if (!field.value.trim()) {message = 'Request body đang trống.';invalid = true;}
+  else {try {JSON.parse(field.value);} catch {invalid = true;message = 'Request body sai cú pháp JSON.';}}
   field.setAttribute('aria-invalid', String(invalid));note.className = invalid ? 'hint feedback-error' : 'hint';note.textContent = message;
 }
 function setRequestStatus(message, kind='') {
@@ -109,7 +109,7 @@ function renderResponseBody() {
   }
   $('response-body-title').textContent = formatted ? 'Response body · JSON dễ đọc' : 'Response body nguyên văn';
   $('response-body').textContent = displayed;
-  $('response-note').textContent = !size ? 'Body rỗng.' : formatted ? 'Bỏ tích để xem nguyên văn.' : '';
+  $('response-note').textContent = !size ? 'Body rỗng.' : '';
 }
 $('pretty-json').addEventListener('change', renderResponseBody);
 $('raw-http-toggle')?.addEventListener('change', () => { renderRequestView(); renderResponseBody(); });
@@ -183,11 +183,11 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 let itemId = null;
 const methodDefaults = {
- GET:{body:'',note:'Đọc danh sách hoặc thêm ID vào đường dẫn. Query: ?q=HTTP&min_quantity=2.'},
- POST:{body:'{"name":"Mẫu HTTP","quantity":2}',note:'Tạo tại /api/research/items/. Body: name (1–80 ký tự), quantity (số nguyên 0–1000).'},
- PUT:{body:'{"name":"Mẫu HTTP đã sửa","quantity":4}',note:'Cập nhật theo ID; gửi đủ name và quantity.'},
- PATCH:{body:'{"quantity":7}',note:'Cập nhật theo ID; gửi trường muốn sửa: name hoặc quantity.'},
- DELETE:{body:'',note:'Xóa theo ID. Mặc định trả 200 OK kèm JSON; thêm ?no_content=1 hoặc header Prefer: return=minimal để nhận 204 No Content.'}
+ GET:{body:'',note:''},
+ POST:{body:'{"name":"Mẫu HTTP","quantity":2}',note:''},
+ PUT:{body:'{"name":"Mẫu HTTP đã sửa","quantity":4}',note:''},
+ PATCH:{body:'{"quantity":7}',note:''},
+ DELETE:{body:'',note:'Mặc định trả 200 JSON; thêm ?no_content=1 hoặc header Prefer: return=minimal để nhận 204.'}
 };
 function applyMethodDefaults() {
   const method = $('method').value;
@@ -203,10 +203,8 @@ function applyMethodDefaults() {
     $('body').style.width = '';
   }
   $('body').placeholder = $('body').disabled ? `${method} không gửi request body.` : '';
-  $('body-note').textContent = $('body').disabled ? `${method} không gửi request body; ô này được tạm khóa.` : 'Gửi JSON nguyên văn. Content-Type phải là application/json.';
-  $('method-note').textContent = preset.note + (detail ? (itemId === null
-    ? ' Chưa có ID trong phiên: hãy GET danh sách hoặc POST tạo mẫu rồi thay {id} bằng ID thật.'
-    : ` Mẫu đang dùng ID ${itemId} đã nhận từ server trong phiên; kiểm tra đúng bản ghi trước khi gửi.`) : '');
+  $('body-note').textContent = '';
+  $('method-note').textContent = preset.note;
   $('notice').textContent = '';
   setRequestStatus('');
   updateHeaderFeedback();
@@ -1042,21 +1040,17 @@ function initXssSplitDivider(container, divider, storage) {
 }
 initXssSplitDivider($('xss-split'), $('xss-divider'), localStorage);
 
-// Keep sidebar active state synchronized for anchor links (journal & usage guide).
+// Keep sidebar active state synchronized for anchor links (#journal) and deep links (#usage).
 function syncAnchorNav(hash) {
   if (hash === '#usage' || hash === '#guide-maintenance') {
-    $('usage').open = true;
-    if (hash === '#guide-maintenance') $('guide-maintenance').open = true;
-    setActiveNav('a[href="#usage"]');
+    showPage('usage');
+    if (hash === '#guide-maintenance' && $('guide-maintenance')) $('guide-maintenance').open = true;
   } else if (hash === '#journal') {
     setActiveNav('a[href="#journal"]');
   }
 }
-document.querySelector('nav a[href="#usage"]')?.addEventListener('click', () => {
-  $('usage').open = true;
-  setActiveNav('a[href="#usage"]');
-});
 document.querySelector('nav a[href="#journal"]')?.addEventListener('click', () => {
+  if ($('usage') && !$('usage').hidden) showPage('overview');
   setActiveNav('a[href="#journal"]');
 });
 window.addEventListener('hashchange', () => syncAnchorNav(location.hash));

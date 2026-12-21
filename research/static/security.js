@@ -104,14 +104,14 @@ const xssHttpMethods=['GET','POST','PUT','PATCH','DELETE'];
 const xssDomOriginal='Nội dung bình luận gốc';
 const xssTemplates={DOM:{text:'Nội dung đã được payload thay đổi'},COOKIE:{},GET:{},POST:{name:'Chuột',quantity:5},PUT:{id:1,name:'Laptop Pro',quantity:8},PATCH:{id:1,quantity:1},DELETE:{id:3}};
 const xssNotes={
-  DOM:'Kịch bản 1 (Trong trang): Tự động sửa chữ trên trang của nạn nhân — không gửi API.',
-  COOKIE:'Kịch bản 2 (Đọc Cookie): Thử đọc cookie phiên của nạn nhân. Hãy bật/tắt cờ HttpOnly ở Bước 2 để so sánh.',
-  GET:'Gọi API GET: Đọc danh sách hoặc 1 bản ghi theo ID (mọi vai trò đều xem được).',
-  POST:'Gọi API POST: Tự động thêm bản ghi mới dưới quyền của Victim (Guest bị chặn 401).',
-  PUT:'Gọi API PUT: Thay thế toàn bộ tên và số lượng theo ID (Guest bị chặn 401).',
-  PATCH:'Gọi API PATCH: Âm thầm sửa số lượng sản phẩm theo ID (Guest bị chặn 401).',
-  DELETE:'Gọi API DELETE: Xóa dữ liệu (Guest bị chặn 401, User bị chặn 403, chỉ Admin xóa được 200).',
-  CUSTOM:'Kịch bản tổng hợp: Chạy chuỗi nhiều bước liên tiếp (sửa DOM → đọc Cookie → thêm dữ liệu POST → xem GET).'
+  DOM:'',
+  COOKIE:'',
+  GET:'',
+  POST:'',
+  PUT:'',
+  PATCH:'',
+  DELETE:'',
+  CUSTOM:''
 };
 let xssRecords=[],xssSelected=null,xssLoaded=false,xssComparisons=new Map(),xssLastMode='escaped';
 function xssSample(method){
@@ -119,9 +119,9 @@ function xssSample(method){
   return '<script>\n  lab.demo('+JSON.stringify(method)+', '+JSON.stringify(xssTemplates[method])+');\n</script>';
 }
 function xssChooseMethod(method){
-  $('xss-source').value=xssSample(method);$('xss-method-note').textContent=xssNotes[method];
+  $('xss-source').value=xssSample(method);$('xss-method-note').textContent=xssNotes[method]||'';
   document.querySelectorAll('[data-xss-method]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.xssMethod===method)));
-  $('xss-save-status').textContent='Đang soạn mẫu '+method+'; nội dung đã lưu không đổi.';
+  $('xss-save-status').textContent='';
 }
 function syncXssControls(){
   ['xss-unsafe','xss-safe','xss-html'].forEach(id=>{$(id).disabled=securityBusy||!xssSelected;});
@@ -170,8 +170,8 @@ function xssSelect(row,loadEditor=false){
   $('xss-frame').hidden=true;
   if($('xss-placeholder'))$('xss-placeholder').hidden=false;
   $('xss-snapshot-details').hidden=true;
-  $('xss-verdict').textContent='Chưa chạy thực nghiệm này.';
-  if(row)setAttackerLoot('Đã cài #'+row.id,'',`Mã độc #${row.id} (${row.method}) đang nằm chờ trong SQLite. Hãy sang màn hình Victim bên phải để bấm Mở trang.`);
+  $('xss-verdict').textContent='';
+  if(row)setAttackerLoot('Đã cài #'+row.id,'',`Payload #${row.id} (${row.method}) đang lưu trong SQLite.`);
   xssDrawSaved();xssDrawCompare();syncXssControls();
 }
 async function xssRefresh(){
@@ -206,15 +206,15 @@ function xssComparisonKey(row,viewer=xssSessionParams().viewer,httponly=xssSessi
 function xssContextChanged(){
   const {viewer}=xssSessionParams();
   $('xss-policy').textContent=({
-    guest:'Quyền của guest (Khách): Chỉ được xem (GET) — mọi thao tác Thêm/Sửa/Xóa đều bị chặn 401.',
-    victim_demo:'Quyền của victim_demo (Người dùng): Được Xem / Thêm / Sửa — bị chặn Xóa (403).',
-    lab_admin:'Quyền của lab_admin (Quản trị viên): Toàn quyền Xem / Thêm / Sửa / Xóa (200/201).'
+    guest:'guest: GET · ghi → 401',
+    victim_demo:'victim_demo: GET, POST, PUT, PATCH · DELETE → 403',
+    lab_admin:'lab_admin: GET, POST, PUT, PATCH, DELETE'
   })[viewer];
   xssDrawCompare();
   $('xss-frame').hidden=true;
   if($('xss-placeholder'))$('xss-placeholder').hidden=false;
   $('xss-snapshot-details').hidden=true;
-  $('xss-verdict').textContent='Đã đổi người xem hoặc cờ HttpOnly; hãy bấm Mở trang ở trên để quan sát phản ứng mới.';
+  $('xss-verdict').textContent='';
 }
 function xssLocalExpected(ops,viewer,httponly,executed){
   if(!executed)return [];

@@ -49,10 +49,10 @@
 <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
 <span class="nav-label">Kết quả và nhật ký</span>
 </a>
-<a class="nav-link" href="#usage" data-tooltip="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">
+<button type="button" data-page="usage" data-tooltip="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">
 <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
 <span class="nav-label">Hướng dẫn sử dụng</span>
-</a>
+</button>
 </nav>
 <div class="sidebar-footer">
 <button id="inspector-toggle" type="button" aria-pressed="false" data-tooltip="Mở HTTP Inspector" title="Mở HTTP Inspector" aria-label="Mở HTTP Inspector">
@@ -69,9 +69,8 @@
 <main>
 <section id="overview" class="page">
 <h1>HTTP Data Processing Lab</h1>
-<p>Soạn yêu cầu, xử lý dữ liệu SQLite và quan sát phản hồi HTTP thực tế.</p>
 <button data-page="workbench" class="primary">Gửi yêu cầu HTTP</button>
-<h2>Bốn nội dung nghiên cứu</h2>
+<h2>Nội dung thực nghiệm</h2>
 <div class="experiment-links">
 <button data-page="workbench">Methods, CRUD và query</button>
 <button data-page="tn02">Kiểm tra dữ liệu JSON</button>
@@ -84,7 +83,6 @@
 <section id="workbench" class="page" hidden>
 <p class="eyebrow">HTTP WORKBENCH</p>
 <h1>Ứng dụng xử lý dữ liệu</h1>
-<p>API dữ liệu: <code>/api/research/items/</code>. Đọc theo id hoặc sửa/xóa bằng <code>/api/research/items/1/</code>. Query hỗ trợ <code>q</code>, <code>min_quantity</code>.</p>
 <div class="panel">
 <form id="request-form">
 <div class="request-bar">
@@ -107,7 +105,7 @@
 <span id="headers-feedback" class="hint" aria-live="polite"></span>
 </label>
 <label>Request body<textarea id="body" rows="5" aria-describedby="body-note" disabled placeholder="GET không gửi request body."></textarea>
-<span id="body-note" class="hint">GET không gửi request body; ô này được tạm khóa.</span>
+<span id="body-note" class="hint"></span>
 </label>
 </div>
 <p id="request-status" class="request-status" role="status" aria-live="polite"></p>
@@ -115,11 +113,10 @@
 </div>
 <div class="panel crud-quick-panel" id="crud-items-panel">
 <div class="section-heading">
-<h2>Danh sách bản ghi Item hiện có <span id="crud-items-count" class="hint"></span></h2>
+<h2>Danh sách bản ghi Item <span id="crud-items-count" class="hint"></span></h2>
 <button type="button" id="crud-refresh">Tải danh sách</button>
 </div>
-<p class="hint">Bấm vào thao tác ở từng dòng để tự điền nhanh Endpoint và ID vào biểu mẫu phía trên.</p>
-<div class="table-wrap crud-items-wrap"><table><thead><tr><th>ID</th><th>Tên</th><th>Số lượng</th><th>Điền nhanh biểu mẫu</th></tr></thead><tbody id="crud-items"><tr><td colspan="4">Bấm "Tải danh sách" hoặc gửi GET/POST để xem dữ liệu hiện có.</td></tr></tbody></table></div>
+<div class="table-wrap crud-items-wrap"><table><thead><tr><th>ID</th><th>Tên</th><th>Số lượng</th><th>Thao tác</th></tr></thead><tbody id="crud-items"><tr><td colspan="4">Chưa tải dữ liệu.</td></tr></tbody></table></div>
 </div>
 </section>
 <section id="tn02" class="page" hidden>
@@ -180,10 +177,9 @@
 </div>
 <div class="panel gzip-req-panel" id="gzip-req-section">
 <div class="section-heading">
-<h2>Kiểm thử GZip chiều Request (GzipJsonRequestMiddleware)</h2>
+<h2>GZip chiều Request (GzipJsonRequestMiddleware)</h2>
 <span id="gzip-req-badge" class="etag-badge" hidden></span>
 </div>
-<p class="hint">Nén thật body JSON bằng GZip ngay trên trình duyệt rồi gửi kèm <code>Content-Encoding: gzip</code> tới <code>POST /api/research/items/</code> để kiểm chứng giải nén, chặn luồng hỏng (400) và chống GZip bomb (413).</p>
 <div class="gzip-req-actions">
 <button type="button" id="gzip-req-valid" class="primary">Gửi JSON nén GZip (201)</button>
 <button type="button" id="gzip-req-bad">Gửi luồng GZip hỏng (400)</button>
@@ -210,70 +206,66 @@
 </div>
 <div id="security-rate" role="tabpanel" aria-labelledby="tab-rate" data-security-panel="rate" hidden>
 <form id="rate-form">
-<p class="hint">GET /api/research/rate/ · 5 request / 60 giây / danh tính; bộ đếm lưu trong cache của tiến trình server.</p>
+<p class="hint">GET /api/research/rate/ · 5 req / 60s</p>
 <div class="columns"><label>Danh tính<select id="rate-identity"><option>lab-reader</option><option>lab-writer</option></select></label><label>Số request tuần tự (1–8)<input id="rate-count" type="number" min="1" max="8" value="8" required></label></div>
 <button class="primary" id="rate-one">Gửi một request</button> <button id="rate-sequence">Gửi tuần tự</button> <button type="reset">Đặt lại</button>
 </form>
-<p id="rate-cache-guide" class="hint">Chạy lại có thể nhận 429 ngay. Đặt lại hoặc tải lại trang không xóa cache. Đợi 60 giây hoặc khởi động lại server để thử với bộ đếm mới.</p>
 <div id="results-rate" class="security-results table-wrap"></div>
 </div>
 <p id="security-error" class="feedback-error" role="status"></p>
 </section>
 <section id="xss-lab" class="page" hidden>
 <h1>Thực nghiệm Stored XSS</h1>
-<p class="hint">Mô phỏng hai màn hình song song như thực tế: <strong>Bên trái</strong> là kẻ tấn công cài mã độc vào bình luận lưu trong SQLite; <strong>Bên phải</strong> là trình duyệt của nạn nhân mở trang web bình thường và vô tình kích hoạt mã độc.</p>
 <div id="xss-split" class="xss-split">
 <div class="xss-pane xss-attacker-pane">
 <div class="xss-pane-bar xss-attacker-bar">
-<span class="role-chip role-attacker">ATTACKER · BÊN TẤN CÔNG</span>
+<span class="role-chip role-attacker">Attacker</span>
 <label class="xss-saved-inline"><span>Đã cài:</span><select id="xss-saved" aria-label="Payload đã lưu"><option value="">Chưa chọn</option></select></label>
 </div>
 <form id="xss-form" class="xss-pane-body">
 <div class="xss-template-groups" aria-label="Mẫu payload">
-<div class="xss-methods"><span class="xss-group-label">Phá giao diện</span><button type="button" data-xss-method="DOM">Sửa bài viết (DOM)</button></div>
-<div class="xss-methods"><span class="xss-group-label">Đánh cắp phiên</span><button type="button" data-xss-method="COOKIE">Đọc Cookie</button></div>
-<div class="xss-methods"><span class="xss-group-label">Chiếm quyền API</span><button type="button" data-xss-method="GET">GET</button><button type="button" data-xss-method="POST">POST</button><button type="button" data-xss-method="PUT">PUT</button><button type="button" data-xss-method="PATCH">PATCH</button><button type="button" data-xss-method="DELETE">DELETE</button></div>
-<div class="xss-methods"><span class="xss-group-label">Chuỗi tấn công</span><button type="button" data-xss-method="CUSTOM">Tấn công kết hợp (CUSTOM)</button></div>
+<div class="xss-methods"><span class="xss-group-label">DOM / Cookie</span><button type="button" data-xss-method="DOM">Sửa bài viết (DOM)</button><button type="button" data-xss-method="COOKIE">Đọc Cookie</button></div>
+<div class="xss-methods"><span class="xss-group-label">API</span><button type="button" data-xss-method="GET">GET</button><button type="button" data-xss-method="POST">POST</button><button type="button" data-xss-method="PUT">PUT</button><button type="button" data-xss-method="PATCH">PATCH</button><button type="button" data-xss-method="DELETE">DELETE</button></div>
+<div class="xss-methods"><span class="xss-group-label">Chuỗi</span><button type="button" data-xss-method="CUSTOM">Kết hợp (CUSTOM)</button></div>
 </div>
 <p id="xss-method-note" class="hint"></p>
-<label>Bước 1 · Mã độc chèn vào bình luận gửi lên Server<textarea id="xss-source" rows="5" maxlength="8000" spellcheck="false"></textarea></label>
-<div class="section-heading"><span id="xss-save-status" role="status">Chọn kịch bản rồi gửi bình luận để cài mã độc vào CSDL.</span><button class="danger">Cài bình luận chứa mã độc</button></div>
+<label>Payload bình luận<textarea id="xss-source" rows="5" maxlength="8000" spellcheck="false"></textarea></label>
+<div class="section-heading"><span id="xss-save-status" role="status"></span><button class="danger">Cài bình luận chứa mã độc</button></div>
 </form>
 <div class="xss-loot-box">
-<div class="xss-loot-head"><strong>Bảng theo dõi của Attacker</strong><span id="xss-loot-badge" class="xss-selected-pill">Chờ nạn nhân truy cập</span></div>
-<p id="xss-attacker-log" class="hint">Khi bạn bấm cài mã độc, script chỉ mới nằm trong SQLite và chưa gây hại. Hãy sang màn hình <strong>Victim (bên phải)</strong> để mở trang web.</p>
+<div class="xss-loot-head"><strong>Kết quả phía Attacker</strong><span id="xss-loot-badge" class="xss-selected-pill">Chờ truy cập</span></div>
+<p id="xss-attacker-log" class="hint">Chưa có dữ liệu thu thập.</p>
 </div>
 </div>
 <div id="xss-divider" class="xss-divider" role="separator" aria-label="Điều chỉnh tỷ lệ khung Attacker và Victim" aria-orientation="vertical" aria-valuemin="34" aria-valuemax="66" aria-valuenow="46" aria-valuetext="Attacker 46%, Victim 54%" tabindex="0" title="Kéo để đổi tỷ lệ hai màn hình; nhấp đúp để đặt lại"></div>
 <div class="xss-pane xss-victim-pane">
 <div class="xss-pane-bar xss-victim-bar">
-<span class="role-chip role-victim">VICTIM · TRÌNH DUYỆT NGƯỜI DÙNG</span>
-<span id="xss-selected" class="xss-selected-pill">Chưa có payload được chọn</span>
+<span class="role-chip role-victim">Victim</span>
+<span id="xss-selected" class="xss-selected-pill">Chưa chọn payload</span>
 </div>
 <div class="victim-browser-chrome">
-<span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
 <span class="browser-url">http://127.0.0.1:8000/san-pham/kho-thiet-bi</span>
 </div>
 <div class="xss-pane-body xss-run">
 <div class="xss-session-bar">
-<label>Tài khoản nạn nhân đang đăng nhập<select id="xss-viewer"><option value="victim_demo">Người dùng thường (victim_demo)</option><option value="lab_admin">Quản trị viên (lab_admin)</option><option value="guest">Khách chưa đăng nhập (guest)</option></select></label>
-<label class="xss-httponly"><input id="xss-httponly" type="checkbox"><span>Bật Cookie HttpOnly</span></label>
+<label>Tài khoản đang đăng nhập<select id="xss-viewer"><option value="victim_demo">Người dùng thường (victim_demo)</option><option value="lab_admin">Quản trị viên (lab_admin)</option><option value="guest">Khách chưa đăng nhập (guest)</option></select></label>
+<label class="xss-httponly"><input id="xss-httponly" type="checkbox"><span>Cookie HttpOnly</span></label>
 </div>
-<p id="xss-policy" class="xss-policy-pill" role="status">Quyền của victim_demo: Đọc / Thêm / Sửa — bị chặn Xóa (403).</p>
+<p id="xss-policy" class="xss-policy-pill" role="status">victim_demo: GET, POST, PUT, PATCH · DELETE → 403</p>
 <div class="xss-actions">
-<button type="button" id="xss-unsafe" class="danger" disabled>Mở trang KHÔNG escape (Lỗ hổng)</button>
-<button type="button" id="xss-safe" class="primary" disabled>Mở trang CÓ escape (An toàn)</button>
-<button type="button" id="xss-html" disabled>Xem mã HTML</button>
+<button type="button" id="xss-unsafe" class="danger" disabled>Mở trang (Không escape)</button>
+<button type="button" id="xss-safe" class="primary" disabled>Mở trang (Có escape)</button>
+<button type="button" id="xss-html" disabled>Xem HTML</button>
 </div>
-<div id="xss-placeholder" class="victim-placeholder">Nạn nhân chưa mở trang web. Hãy cài payload ở <strong>bên trái (Attacker)</strong>, sau đó bấm một trong hai nút <strong>Mở trang</strong> ở trên để xem phản ứng thực tế trên trình duyệt nạn nhân.</div>
+<div id="xss-placeholder" class="victim-placeholder">Chưa mở trang.</div>
 <iframe id="xss-frame" sandbox="allow-scripts" title="Trang web hiển thị phía trình duyệt nạn nhân" hidden></iframe>
-<p id="xss-verdict" class="xss-verdict-box" role="status">Chưa chạy thực nghiệm.</p>
+<p id="xss-verdict" class="xss-verdict-box" role="status"></p>
 <div class="xss-data-section">
 <div class="section-heading">
-<h3>Kho thiết bị của trang web (SQLite) <span id="xss-count" class="hint"></span></h3>
+<h3>Kho thiết bị (SQLite) <span id="xss-count" class="hint"></span></h3>
 <div class="xss-data-actions">
 <button type="button" id="xss-refresh">Làm mới</button>
-<button type="button" id="xss-reset">Khôi phục 3 mẫu</button>
+<button type="button" id="xss-reset">Khôi phục mẫu</button>
 </div>
 </div>
 <div class="table-wrap xss-items"><table><thead><tr><th>ID</th><th>Tên sản phẩm</th><th>Số lượng</th></tr></thead><tbody id="xss-items"></tbody></table></div>
@@ -283,21 +275,20 @@
 </div>
 <div class="xss-step xss-bottom-results">
 <div class="section-heading">
-<h2>Kết quả đối chiếu &amp; Lịch sử thực nghiệm</h2>
+<h2>Đối chiếu &amp; Lịch sử</h2>
 <div class="xss-subtabs" role="tablist" aria-label="Chế độ xem kết quả Stored XSS">
-<button type="button" role="tab" id="xss-tab-summary" data-xss-view="summary" aria-controls="xss-panel-summary" aria-selected="true">Đối chiếu Không escape vs Có escape</button>
-<button type="button" role="tab" id="xss-tab-history" data-xss-view="history" aria-controls="xss-panel-history" aria-selected="false" tabindex="-1">Lịch sử chi tiết &amp; SQLite</button>
+<button type="button" role="tab" id="xss-tab-summary" data-xss-view="summary" aria-controls="xss-panel-summary" aria-selected="true">Đối chiếu</button>
+<button type="button" role="tab" id="xss-tab-history" data-xss-view="history" aria-controls="xss-panel-history" aria-selected="false" tabindex="-1">Lịch sử &amp; SQLite</button>
 </div>
 </div>
 <div id="xss-panel-summary" role="tabpanel" aria-labelledby="xss-tab-summary" data-xss-panel="summary">
-<p id="xss-comparison-hint" class="hint">Mẹo: Bấm lần lượt cả 2 nút <strong>Mở trang KHÔNG escape</strong> và <strong>Mở trang CÓ escape</strong> ở bên phải để xem bảng đối chiếu trực tiếp tại đây.</p>
 <div id="xss-comparison" hidden>
 <p id="xss-comparison-context" class="hint"></p>
-<div class="table-wrap"><table><thead><tr><th>Tiêu chí quan sát</th><th>Không escape (Lỗ hổng)</th><th>Có escape (An toàn)</th></tr></thead><tbody id="xss-comparison-rows"></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Tiêu chí</th><th>Không escape</th><th>Có escape</th></tr></thead><tbody id="xss-comparison-rows"></tbody></table></div>
 </div>
 </div>
 <div id="xss-panel-history" role="tabpanel" aria-labelledby="xss-tab-history" data-xss-panel="history" hidden>
-<details id="xss-snapshot-details" hidden><summary>JSON bảng SQLite trước và sau lượt HTTP gần nhất</summary><div class="xss-snapshots"><div><h3>Trước</h3><pre id="xss-before">-</pre></div><div><h3>Sau</h3><pre id="xss-after">-</pre></div></div></details>
+<details id="xss-snapshot-details" hidden><summary>JSON SQLite trước và sau</summary><div class="xss-snapshots"><div><h3>Trước</h3><pre id="xss-before">-</pre></div><div><h3>Sau</h3><pre id="xss-after">-</pre></div></div></details>
 <div id="results-xss" class="security-results table-wrap"></div>
 </div>
 </div>
@@ -335,7 +326,7 @@
 <label class="json-display"><input id="pretty-json" type="checkbox" checked aria-controls="response-body"> Định dạng JSON dễ đọc</label></div>
 <pre id="response-body" tabindex="0">-</pre>
 <div id="response-body-resize" class="inspector-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Điều chỉnh chiều cao Response body" aria-controls="response-body" aria-valuemin="42" aria-valuemax="2400" aria-valuenow="192" tabindex="0" title="Kéo lên/xuống để đổi chiều cao; nhấp đúp để đặt lại"></div>
-<p id="response-note" class="hint">Chưa có response. Gửi yêu cầu để xem nội dung server trả về.</p>
+<p id="response-note" class="hint"></p>
 </div>
 </div>
 </section>

@@ -68,7 +68,7 @@ class SharedInspectorLayoutTests(TestCase):
         html = response.content.decode('utf-8')
         self.assertTrue(html.startswith('<!doctype html>'))
         self.assertContains(response, 'id="sidebar-toggle"')
-        self.assertContains(response, 'href="#usage"')
+        self.assertContains(response, 'data-page="usage"')
         self.assertContains(response, 'href="#journal"')
         self.assertNotIn('LOCALHOST · DỮ LIỆU GIẢ', html)
         self.assertNotIn('Chỉ dùng dữ liệu giả trên localhost.', html)
