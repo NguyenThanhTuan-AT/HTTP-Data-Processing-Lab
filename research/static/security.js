@@ -3,6 +3,7 @@
 const securityStates=Object.fromEntries(['auth','rate','xss'].map(key=>[key,{rows:[],snapshot:null}]));
 let securityTab='auth',securityBusy=false;
 const authCases={missing:['Thiếu xác thực','',401],invalid:['Sai xác thực','Bearer invalid',401],reader:['Reader thiếu quyền','Bearer lab-reader',403],writer:['Writer đủ quyền','Bearer lab-writer',200]};
+const authExtraCases={basic_reader:['Basic Auth · Reader thiếu quyền','Basic bGFiLXJlYWRlcjpkZW1v',403],basic_writer:['Basic Auth · Writer đủ quyền','Basic bGFiLXdyaXRlcjpkZW1v',200]};
 function captureSecurityInspector(){return {response:inspectorResponse,fields:['metrics','request-view','response-headers','response-note'].map(id=>[id,$(id).textContent])};}
 function restoreSecurityInspector(snapshot){
   if(!snapshot){clearInspector('Chưa gửi yêu cầu trong tab này.');return;}
@@ -47,7 +48,7 @@ async function securityAction(action){
   finally{securityBusy=false;controls.forEach(button=>{button.disabled=false;});syncXssControls();await refreshEvents();}
 }
 function authPreview(){const value=$('auth-authorization').value;$('auth-headers').textContent=JSON.stringify(value?{Authorization:value}:{},null,2);}
-function loadAuthCase(){ $('auth-authorization').value=authCases[$('auth-case').value][1];authPreview(); }
+function loadAuthCase(){ const entry=authCases[$('auth-case').value]||authExtraCases[$('auth-case').value]||authCases.missing; $('auth-authorization').value=entry[1];authPreview(); }
 $('auth-case').addEventListener('change',loadAuthCase);$('auth-authorization').addEventListener('input',authPreview);
 $('auth-form').addEventListener('reset',()=>setTimeout(loadAuthCase,0));
 async function sendAuth(name,value,expected){
@@ -58,7 +59,7 @@ $('auth-form').addEventListener('submit',event=>{
   event.preventDefault();const value=$('auth-authorization').value;
   // Fetch strips HTTP whitespace at the ends of a header value.
   const normalized=value.replace(/^[\t ]+|[\t ]+$/g,'');
-  const expected=normalized==='Bearer lab-writer'?200:normalized==='Bearer lab-reader'?403:401;
+  const expected=(normalized==='Bearer lab-writer'||normalized==='Basic bGFiLXdyaXRlcjpkZW1v')?200:(normalized==='Bearer lab-reader'||normalized==='Basic bGFiLXJlYWRlcjpkZW1v')?403:401;
   securityAction(()=>sendAuth('Authorization tự chọn',value,expected));
 });
 $('auth-all').addEventListener('click',()=>securityAction(async()=>{for(const [name,value,expected] of Object.values(authCases))await sendAuth(name,value,expected);}));
@@ -91,6 +92,8 @@ function xssChooseMethod(method){
 function syncXssControls(){
   ['xss-unsafe','xss-safe','xss-html'].forEach(id=>{$(id).disabled=securityBusy||!xssSelected;});
   $('xss-saved').disabled=securityBusy;$('xss-source').disabled=securityBusy;
+  if($('xss-viewer'))$('xss-viewer').disabled=securityBusy;
+  if($('xss-httponly'))$('xss-httponly').disabled=securityBusy;
 }
 function xssDrawItems(items){
   if(!Array.isArray(items))throw Error('Không nhận được dữ liệu Item thử nghiệm.');
@@ -114,7 +117,7 @@ function xssDrawCompare(){
   const visible=Boolean(c?.vulnerable&&c?.escaped);$('xss-comparison').hidden=!visible;
   if(!visible)return;
   const body=$('xss-comparison-rows');body.replaceChildren();
-  for(const [label,key] of [['Payload thực thi','executed'],['Request bổ sung','requests'],['Dữ liệu thay đổi','impact'],['Số bản ghi trước / sau','counts']]){
+  for(const [label,key] of [['Payload thực thi','executed'],['Lộ cookie phiên (mô phỏng)','cookie'],['Request bổ sung','requests'],['Dữ liệu thay đổi','impact'],['Số bản ghi trước / sau','counts']]){
     const tr=document.createElement('tr');[label,c.vulnerable[key],c.escaped[key]].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td);});body.append(tr);
   }
 }
@@ -139,9 +142,15 @@ async function xssSnapshot(){
 function xssRunToken(){
   return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 }
+function xssSessionParams(){
+  const viewer=$('xss-viewer')?.value||'victim_demo';
+  const httponly=$('xss-httponly')?.checked?'1':'0';
+  return {viewer,httponly};
+}
 function xssFrameEvidence(row,mode,run){
-  const old=$('xss-frame'),frame=old.cloneNode(false);frame.removeAttribute('src');old.replaceWith(frame);
+  const old=$('xss-frame'),frame=old.cloneNode(false);frame.removeAttribute('src');frame.hidden=false;old.replaceWith(frame);
   const source=frame.contentWindow;
+  const {viewer,httponly}=xssSessionParams();
   return new Promise(resolve=>{
     let done=false;
     const finish=value=>{if(done)return;done=true;clearTimeout(timer);window.removeEventListener('message',handler);resolve(value);};
@@ -149,10 +158,11 @@ function xssFrameEvidence(row,mode,run){
       if(event.source!==source||event.origin!=='null'||event.data?.lab!=='stored-xss-v2'||event.data.run!==run||typeof event.data.executed!=='boolean')return;
       if(event.data.executed&&JSON.stringify(event.data.ops)!==JSON.stringify(row.ops))return;
       if(!event.data.executed&&event.data.ops!==null)return;
-      finish(event.data.executed);
+      const fallbackCookie=event.data.executed?(viewer==='guest'?'Không có cookie (khách chưa đăng nhập)':httponly==='1'?'Bị chặn bởi cờ HttpOnly':'Lộ sessionid ('+viewer+')'):'Không';
+      finish({executed:event.data.executed,cookieLeak:event.data.cookieLeak||fallbackCookie,viewer,httponly});
     };
     const timer=setTimeout(()=>finish(null),7000);window.addEventListener('message',handler);
-    frame.src=api+'xss/render/'+row.id+'/?mode='+mode+'&run='+run;
+    frame.src=api+'xss/render/'+row.id+'/?mode='+mode+'&run='+run+'&viewer='+encodeURIComponent(viewer)+'&httponly='+httponly;
   });
 }
 async function xssApply(op){
@@ -175,8 +185,9 @@ async function runXss(mode){
   if(!xssSelected)return;
   const row=xssSelected; xssLastMode=mode;
   $('xss-verdict').textContent='Đang đọc trạng thái SQLite và tải môi trường cô lập…';
-  const before=await xssSnapshot(),run=xssRunToken(),executed=await xssFrameEvidence(row,mode,run);
-  if(executed===null){$('xss-verdict').textContent='Chưa xác nhận: không nhận được bằng chứng từ iframe. Không gửi thao tác phụ.';return;}
+  const before=await xssSnapshot(),run=xssRunToken(),evidence=await xssFrameEvidence(row,mode,run);
+  if(evidence===null){$('xss-verdict').textContent='Chưa xác nhận: không nhận được bằng chứng từ iframe. Không gửi thao tác phụ.';return;}
+  const {executed,cookieLeak,viewer,httponly}=evidence;
   if(executed!==(mode==='vulnerable')){$('xss-verdict').textContent='FAIL: bằng chứng không khớp; không gửi thao tác phụ.';return;}
   const requests=[];
   if(executed){
@@ -184,11 +195,11 @@ async function runXss(mode){
   }
   const after=await xssSnapshot();xssDrawItems(after);
   const changed=JSON.stringify(before)!==JSON.stringify(after);
-  const data={executed:executed?'Có':'Không',requests:requests.join(' → ')||'—',impact:changed?'Có':'Không',counts:before.length+' → '+after.length};
+  const data={executed:executed?'Có':'Không',cookie:cookieLeak,requests:requests.join(' → ')||'—',impact:changed?'Có':'Không',counts:before.length+' → '+after.length};
   const c=xssComparisons.get(row.id)||{};c[mode]=data;xssComparisons.set(row.id,c);xssDrawCompare();
-  $('xss-verdict').textContent=(executed?'Script đã thực thi · '+requests.length+' request qua trung gian':'Đã escape · Không phát sinh request từ payload')+' · SQLite '+(changed?'đã thay đổi':'giữ nguyên')+'.';
+  $('xss-verdict').textContent=(executed?`Script đã thực thi dưới phiên ${viewer} (${cookieLeak}) · ${requests.length} request qua trung gian`:`Đã escape (${viewer}) · Không thực thi mã và không lộ cookie`)+' · SQLite '+(changed?'đã thay đổi':'giữ nguyên')+'.';
   const passed=executed===(mode==='vulnerable')&&(executed||!changed);
-  const result={group:'TN04',case:'Payload #'+row.id+' · '+mode,expected:mode==='vulnerable'?'Script thực thi':'Không thực thi / không thay đổi',actual:JSON.stringify(data),passed,method:'GET iframe',latency_ms:'—',size_bytes:'—',note:'Request phụ thực hiện bởi trang chính; trước/sau đọc SQLite thật.'};
+  const result={group:'TN04',case:'Payload #'+row.id+' · '+mode+' · '+viewer,expected:mode==='vulnerable'?'Script thực thi':'Không thực thi / không thay đổi',actual:JSON.stringify(data),passed,method:'GET iframe',latency_ms:'—',size_bytes:'—',note:`HttpOnly=${httponly==='1'?'ON':'OFF'}; request phụ thực hiện bởi trang chính.`};
   results.push(result);securityStates.xss.rows.push(result);securityStates.xss.snapshot=captureSecurityInspector();securityTable('xss');
 }
 document.querySelectorAll('[data-xss-method]').forEach(b=>b.addEventListener('click',()=>xssChooseMethod(b.dataset.xssMethod)));
@@ -206,7 +217,8 @@ $('xss-unsafe').addEventListener('click',()=>securityAction(()=>runXss('vulnerab
 $('xss-safe').addEventListener('click',()=>securityAction(()=>runXss('escaped')));
 $('xss-html').addEventListener('click',()=>securityAction(async()=>{
   if(!xssSelected)return;
-  const response=await send('GET',api+'xss/render/'+xssSelected.id+'/?mode='+xssLastMode+'&run='+xssRunToken());
+  const {viewer,httponly}=xssSessionParams();
+  const response=await send('GET',api+'xss/render/'+xssSelected.id+'/?mode='+xssLastMode+'&run='+xssRunToken()+'&viewer='+encodeURIComponent(viewer)+'&httponly='+httponly);
   recordSecurity('xss','Xem HTML (văn bản)','200',response,response.status===200,'Inspector không thực thi HTML.');
 }));
 $('xss-refresh').addEventListener('click',()=>securityAction(xssRefresh));

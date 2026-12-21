@@ -74,3 +74,21 @@ class StoredXssV2Tests(TestCase):
         response = self.client.get(f'{self.base}render/{pk}/?mode=vulnerable&run=1234567890123456')
         self.assertNotIn(b'</script><script>test</script>', response.content)
         self.assertIn(b'\\u003c/script', response.content)
+
+    def test_visual_viewer_and_httponly_modes(self):
+        source = '<script>lab.demo("PATCH", {"id":1,"quantity":1});</script>'
+        pk = self.save(source).json()['id']
+        vuln_off = self.client.get(f'{self.base}render/{pk}/?mode=vulnerable&run=1234567890123456&viewer=victim_demo&httponly=0')
+        self.assertEqual(vuln_off.status_code, 200)
+        self.assertIn("style-src 'nonce-", vuln_off['Content-Security-Policy'])
+        self.assertIn(b'sessionid=victim_demo_7f9a2c4e', vuln_off.content)
+        vuln_on = self.client.get(f'{self.base}render/{pk}/?mode=vulnerable&run=1234567890123456&viewer=lab_admin&httponly=1')
+        self.assertEqual(vuln_on.status_code, 200)
+        self.assertNotIn(b'sessionid=lab_admin_9b1e4d08', vuln_on.content)
+        self.assertIn(b'HttpOnly: B', vuln_on.content)
+        guest = self.client.get(f'{self.base}render/{pk}/?mode=escaped&run=1234567890123456&viewer=guest&httponly=0')
+        self.assertEqual(guest.status_code, 200)
+        self.assertIn(b'&lt;script&gt;', guest.content)
+        for bad_query in ('viewer=root&httponly=0', 'viewer=victim_demo&httponly=2'):
+            bad = self.client.get(f'{self.base}render/{pk}/?mode=vulnerable&run=1234567890123456&{bad_query}')
+            self.assertEqual(bad.status_code, 400)

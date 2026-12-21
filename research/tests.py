@@ -4,7 +4,7 @@ import gzip
 import io
 import json
 from django.core.cache import cache
-from django.test import TestCase, Client
+from django.test import TestCase, Client, override_settings
 from .models import Event, Item, StoredDemo
 
 
@@ -31,7 +31,7 @@ class ResearchTests(TestCase):
                 self.assertEqual(Item.objects.get(pk=item.pk).quantity, 8)
                 self.assertEqual(Item.objects.count(), 1)
                 self.assertTrue(Event.objects.filter(path='/api/research/headers/validate/', status=400).exists())
-        for raw in ['', '   ', '{}', '{"content-type":"text/plain"}']:
+        for raw in ['', '   ', '{}', '{"content-type":"text/plain"}', '{"Prefer":"return=minimal"}']:
             response = self.client.post('/api/research/headers/validate/',
                 json.dumps({'headers_raw': raw}), content_type='application/json')
             self.assertEqual(response.status_code, 200)
@@ -94,6 +94,36 @@ class ResearchTests(TestCase):
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json(), {'message': 'Đã xóa bản ghi thành công.', 'id': r.json()['id']})
         self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_delete_supports_204_no_content(self):
+        first = self.post('{"name":"delete-query","quantity":1}').json()['id']
+        r1 = self.client.delete(f'/api/research/items/{first}/?no_content=1')
+        self.assertEqual(r1.status_code, 204)
+        self.assertEqual(r1.content, b'')
+        self.assertEqual(self.client.get(f'/api/research/items/{first}/').status_code, 404)
+        second = self.post('{"name":"delete-prefer","quantity":2}').json()['id']
+        r2 = self.client.delete(f'/api/research/items/{second}/', HTTP_PREFER='return=minimal')
+        self.assertEqual(r2.status_code, 204)
+        self.assertEqual(r2.content, b'')
+        self.assertEqual(self.client.get(f'/api/research/items/{second}/').status_code, 404)
+
+    def test_gzip_json_request_middleware(self):
+        payload = json.dumps({'name': 'Gzipped Item', 'quantity': 9}).encode('utf-8')
+        compressed = gzip.compress(payload, mtime=0)
+        ok = self.client.post('/api/research/items/', data=compressed, content_type='application/json',
+                              HTTP_CONTENT_ENCODING='gzip')
+        self.assertEqual(ok.status_code, 201)
+        self.assertEqual(ok.json()['name'], 'Gzipped Item')
+        self.assertEqual(ok['X-Lab-Request-Decompressed'], str(len(payload)))
+        bad = self.client.post('/api/research/items/', data=b'not-a-valid-gzip-stream',
+                               content_type='application/json', HTTP_CONTENT_ENCODING='gzip')
+        self.assertEqual(bad.status_code, 400)
+        big_payload = json.dumps({'name': 'A' * 70, 'quantity': 1}).encode('utf-8')
+        big_gzip = gzip.compress(big_payload, mtime=0)
+        with override_settings(GZIP_JSON_MAX_DECOMPRESSED_BYTES=64):
+            too_large = self.client.post('/api/research/items/', data=big_gzip,
+                                         content_type='application/json', HTTP_CONTENT_ENCODING='gzip')
+        self.assertEqual(too_large.status_code, 413)
 
     def test_empty_list_missing_id_and_collection_methods(self):
         self.assertEqual(self.client.get('/api/research/items/').status_code, 200)
@@ -178,6 +208,21 @@ class ResearchTests(TestCase):
         for token, expected in [('', 401), ('bad', 401), ('lab-reader', 403), ('lab-writer', 200)]:
             with self.subTest(token=token):
                 self.assertEqual(self.client.get('/api/research/probe/', HTTP_AUTHORIZATION='Bearer ' + token if token else '').status_code, expected)
+
+    def test_basic_auth_synthetic_identities(self):
+        import base64
+        def b64(text):
+            return 'Basic ' + base64.b64encode(text.encode('utf-8')).decode('ascii')
+        reader = self.client.get('/api/research/probe/', HTTP_AUTHORIZATION=b64('lab-reader:demo'))
+        self.assertEqual(reader.status_code, 403)
+        self.assertEqual(reader.json()['scheme'], 'Basic')
+        self.assertEqual(reader.json()['decoded_basic'], 'lab-reader:demo')
+        writer = self.client.get('/api/research/probe/', HTTP_AUTHORIZATION=b64('lab-writer:demo'))
+        self.assertEqual(writer.status_code, 200)
+        self.assertEqual(writer.json()['scheme'], 'Basic')
+        self.assertEqual(writer.json()['decoded_basic'], 'lab-writer:demo')
+        for bad_auth in ('Basic !!!not-base64!!!', b64('unknown:pass')):
+            self.assertEqual(self.client.get('/api/research/probe/', HTTP_AUTHORIZATION=bad_auth).status_code, 401)
 
     def test_rate_is_not_reset_by_headers(self):
         for i in range(8):

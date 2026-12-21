@@ -70,4 +70,7 @@ class SharedInspectorLayoutTests(TestCase):
         self.assertIn('<aside', html)
         aside_html = html.split('<aside', 1)[1].split('</aside>', 1)[0]
         self.assertIn('id="theme"', aside_html)
-        self.assertGreaterEqual(aside_html.count('<svg '), 8)
+        self.assertIn('id="inspector-toggle"', aside_html)
+        self.assertGreaterEqual(aside_html.count('<svg '), 9)
+        self.assertContains(response, 'id="xss-viewer"')
+        self.assertContains(response, 'id="xss-httponly"')

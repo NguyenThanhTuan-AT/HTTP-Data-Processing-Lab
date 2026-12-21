@@ -8,8 +8,8 @@ function validateHeaders(headers) {
     throw Error('Headers phải là JSON object, ví dụ {"Content-Type":"application/json"}; không dùng mảng, null, số hoặc chuỗi.');
   const seen = new Set();
   for (const [key, value] of Object.entries(headers)) {
-    if (!/^(content-type|authorization|x-lab-note|if-none-match)$/i.test(key))
-      throw Error('Tên header không được hỗ trợ hoặc gõ sai. Chỉ dùng Content-Type, Authorization, X-Lab-Note, If-None-Match; không thêm khoảng trắng trong tên.');
+    if (!/^(content-type|authorization|x-lab-note|if-none-match|prefer)$/i.test(key))
+      throw Error('Tên header không được hỗ trợ hoặc gõ sai. Chỉ dùng Content-Type, Authorization, X-Lab-Note, If-None-Match, Prefer; không thêm khoảng trắng trong tên.');
     if (seen.has(key.toLowerCase())) throw Error('Một header bị lặp với cách viết hoa/thường khác nhau. Chỉ giữ một tên cho mỗi header.');
     seen.add(key.toLowerCase());
     if (typeof value !== 'string') throw Error('Giá trị của mỗi header phải là chuỗi trong dấu nháy kép, kể cả khi để rỗng.');
@@ -149,7 +149,7 @@ const methodDefaults = {
  POST:{body:'{"name":"Mẫu HTTP","quantity":2}',note:'Tạo tại /api/research/items/. Body: name (1–80 ký tự), quantity (số nguyên 0–1000).'},
  PUT:{body:'{"name":"Mẫu HTTP đã sửa","quantity":4}',note:'Cập nhật theo ID; gửi đủ name và quantity.'},
  PATCH:{body:'{"quantity":7}',note:'Cập nhật theo ID; gửi trường muốn sửa: name hoặc quantity.'},
- DELETE:{body:'',note:'Xóa theo ID. Kiểm tra đúng ID dữ liệu thử của bạn.'}
+ DELETE:{body:'',note:'Xóa theo ID. Mặc định trả 200 OK kèm JSON; thêm ?no_content=1 hoặc header Prefer: return=minimal để nhận 204 No Content.'}
 };
 function applyMethodDefaults() {
   const method = $('method').value;
@@ -655,6 +655,30 @@ function initSidebarToggle(root, toggle, details, storage) {
   toggle.addEventListener('click', () => apply(root.dataset.sidebar !== 'collapsed', true));
 }
 initSidebarToggle(document.documentElement, $('sidebar-toggle'), $('sidebar-experiments'), localStorage);
+
+function initInspectorToggle(root, toggle, storage) {
+  if (!root || !toggle) return;
+  const key = 'http-inspector-hidden';
+  function apply(hidden, persist = false) {
+    root.dataset.inspector = hidden ? 'hidden' : 'visible';
+    toggle.setAttribute('aria-pressed', String(hidden));
+    const label = hidden ? 'Hiện HTTP Inspector' : 'Ẩn HTTP Inspector';
+    const shortLabel = hidden ? 'Hiện Inspector' : 'Ẩn Inspector';
+    const span = toggle.querySelector?.('.nav-label');
+    if (span) span.textContent = shortLabel;
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('title', label);
+    toggle.setAttribute('data-tooltip', label);
+    if (persist) {
+      try { storage.setItem(key, hidden ? '1' : '0'); } catch { /* Inspector toggle still works without storage. */ }
+    }
+  }
+  let saved = false;
+  try { saved = storage.getItem(key) === '1'; } catch { /* Use visible default. */ }
+  apply(saved);
+  toggle.addEventListener('click', () => apply(root.dataset.inspector !== 'hidden', true));
+}
+initInspectorToggle(document.documentElement, $('inspector-toggle'), localStorage);
 
 // Keep sidebar active state synchronized for anchor links (journal & usage guide).
 function syncAnchorNav(hash) {

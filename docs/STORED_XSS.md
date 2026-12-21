@@ -6,13 +6,13 @@ Minh họa sự khác biệt giữa lưu dữ liệu và xử lý dữ liệu kh
 
 ## Quy trình thực nghiệm
 
-1. Người dùng chọn mẫu GET, POST, PUT, PATCH, DELETE hoặc CUSTOM và lưu payload vào bảng `research_xsspayload`.
-2. Khi truy xuất, backend đọc lại nội dung từ SQLite. Lưu payload chưa làm thay đổi bảng dữ liệu ứng dụng.
-3. **Không escape:** script được tái tạo từ cú pháp Lab hợp lệ và chạy trong một iframe cô lập.
-4. **Có escape:** source được HTML-escape, không kích hoạt thao tác dữ liệu.
-5. Trang chính kiểm tra tín hiệu thực thi trước khi gửi yêu cầu tới API dữ liệu giả. HTTP Inspector và bảng đối chiếu hiển thị kết quả.
+1. Người dùng (vai trò **Attacker**, `attacker_demo`) chọn mẫu GET, POST, PUT, PATCH, DELETE hoặc CUSTOM và lưu payload vào bảng `research_xsspayload`.
+2. Chọn bối cảnh **Người xem trang (Victim)** (`victim_demo`, `lab_admin` hoặc `guest`) và trạng thái **cờ Cookie HttpOnly** (Tắt / Bật). Lưu payload chưa làm thay đổi bảng dữ liệu ứng dụng.
+3. **Không escape:** script được tái tạo từ cú pháp Lab hợp lệ và chạy trong iframe cô lập hiển thị khung bình luận trực quan; khi `HttpOnly` tắt, payload minh họa việc đọc `document.cookie` mô phỏng (`sessionid`), còn khi `HttpOnly` bật thì bị chặn đọc cookie nhưng vẫn kích hoạt thao tác dữ liệu qua ngữ cảnh phiên.
+4. **Có escape:** source được HTML-escape, hiển thị như văn bản thuần, không kích hoạt thao tác dữ liệu và không lộ cookie phiên.
+5. Trang chính kiểm tra tín hiệu thực thi trước khi gửi yêu cầu tới API dữ liệu giả. HTTP Inspector và bảng đối chiếu hiển thị kết quả (bao gồm cột trạng thái lộ cookie mô phỏng).
 
-Iframe sử dụng sandbox và CSP, không được gọi mạng hay form trực tiếp. Lab chỉ chấp nhận cú pháp thực nghiệm đã định nghĩa, không thực thi JavaScript tùy ý.
+Iframe sử dụng sandbox và CSP (`script-src 'nonce-...'`, `style-src 'nonce-...'`, `connect-src 'none'`, không có `allow-same-origin`), không được gọi mạng hay form trực tiếp. Lab chỉ chấp nhận cú pháp thực nghiệm đã định nghĩa, không thực thi JavaScript tùy ý.
 
 ## Các mẫu thực nghiệm
 

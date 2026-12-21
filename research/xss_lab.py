@@ -111,14 +111,35 @@ class Payloads(APIView):
         return Response(payload_row(payload), status=201)
 
 
+VIEWER_PROFILES = {
+    'victim_demo': {
+        'label': 'victim_demo (Người dùng đã đăng nhập)',
+        'cookie': 'sessionid=victim_demo_7f9a2c4e',
+    },
+    'lab_admin': {
+        'label': 'lab_admin (Quản trị viên đã đăng nhập)',
+        'cookie': 'sessionid=lab_admin_9b1e4d08',
+    },
+    'guest': {
+        'label': 'Khách vãng lai (chưa đăng nhập)',
+        'cookie': '',
+    },
+}
+
+
 def render_payload(request, pk):
     if request.method != 'GET':
         response = JsonResponse({'detail': 'Chỉ hỗ trợ GET.'}, status=405)
         response['Allow'] = 'GET'
         return response
     mode, run = request.GET.get('mode', ''), request.GET.get('run', '')
-    if mode not in ('vulnerable', 'escaped') or not re.fullmatch(r'[A-Za-z0-9_-]{16,80}', run):
-        return JsonResponse({'detail': 'Mode hoặc run không hợp lệ.'}, status=400)
+    viewer = request.GET.get('viewer', 'victim_demo')
+    httponly_raw = request.GET.get('httponly', '0')
+    if (mode not in ('vulnerable', 'escaped')
+            or not re.fullmatch(r'[A-Za-z0-9_-]{16,80}', run)
+            or viewer not in VIEWER_PROFILES
+            or httponly_raw not in ('0', '1')):
+        return JsonResponse({'detail': 'Mode, run, viewer hoặc httponly không hợp lệ.'}, status=400)
     stored = XssPayload.objects.filter(pk=pk).first()
     if not stored:
         return JsonResponse({'detail': 'Payload không tồn tại.'}, status=404)
@@ -127,19 +148,102 @@ def render_payload(request, pk):
     except ValueError:
         return JsonResponse({'detail': 'Payload không hợp lệ.'}, status=400)
     nonce = token_urlsafe(18)
+    httponly = httponly_raw == '1'
+    profile = VIEWER_PROFILES[viewer]
     # Render a canonical script from the validated stored syntax, never arbitrary source.
     # JSON escapes HTML-sensitive characters even inside a string value.
     def js_literal(value):
         return json.dumps(value, ensure_ascii=True).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    bootstrap = f'<script nonce="{nonce}">let operations=null;const lab=Object.freeze({{demo(method,params){{operations=[{{method,params}}]}},sequence(value){{operations=value}}}});</script>'
+    simulated_cookie = '' if (httponly or not profile['cookie']) else profile['cookie']
+    style = (
+        f'<style nonce="{nonce}">'
+        '*{box-sizing:border-box}body{margin:0;padding:10px 12px;font:13px/1.45 "Segoe UI",Arial,sans-serif;background:#f8fafc;color:#1e293b}'
+        '.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #cbd5e1;font-size:12px}'
+        '.badges{display:flex;gap:5px;flex-wrap:wrap}'
+        '.pill{padding:2px 7px;border-radius:999px;font-weight:600;font-size:11px;border:1px solid #cbd5e1;background:#fff}'
+        '.pill-warn{background:#fef3c7;border-color:#f59e0b;color:#92400e}'
+        '.pill-ok{background:#dcfce7;border-color:#22c55e;color:#166534}'
+        '.pill-bad{background:#fee2e2;border-color:#ef4444;color:#991b1b}'
+        '.comment{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px}'
+        '.author{font-size:12px;color:#475569;margin:0 0 6px}'
+        '.author strong{color:#0f172a}'
+        'pre{margin:0;padding:8px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;font:12px/1.45 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}'
+        '.banner{margin-top:8px;padding:8px 10px;border-radius:6px;font-size:12px}'
+        '.banner-safe{background:#ecfdf5;border:1px solid #10b981;color:#065f46}'
+        '.banner-vuln{background:#fef2f2;border:1px solid #ef4444;color:#7f1d1d}'
+        '.banner-vuln code{background:#fee2e2;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}'
+        '.cookie-blocked{color:#0f766e;font-weight:600}'
+        '</style>'
+    )
+    mode_badge = '<span class="pill pill-bad">Không escape (Lỗ hổng)</span>' if mode == 'vulnerable' else '<span class="pill pill-ok">Có escape (An toàn)</span>'
+    http_badge = '<span class="pill pill-ok">HttpOnly: BẬT</span>' if httponly else '<span class="pill pill-warn">HttpOnly: TẮT</span>'
+    header_html = (
+        '<div class="bar">'
+        f'<span><strong>Người xem (Victim):</strong> {escape(profile["label"])}</span>'
+        f'<span class="badges">{http_badge}{mode_badge}</span>'
+        '</div>'
+    )
+    bootstrap = (
+        f'<script nonce="{nonce}">'
+        'let operations=null;'
+        f'const simulatedCookie={js_literal(simulated_cookie)};'
+        f'const hasSession={js_literal(bool(profile["cookie"]))};'
+        f'const httpOnlyOn={js_literal(httponly)};'
+        f'const viewerName={js_literal(viewer)};'
+        'const lab=Object.freeze({demo(method,params){operations=[{method,params}]},sequence(value){operations=value}});'
+        '</script>'
+    )
     if mode == 'vulnerable':
         call = f'lab.sequence({js_literal(ops)});' if method == 'CUSTOM' else f'lab.demo({js_literal(method)},{js_literal(ops[0]["params"])});'
-        data = f'<script nonce="{nonce}">{call}</script>'
+        comment_body = (
+            '<div class="comment">'
+            '<p class="author"><strong>attacker_demo</strong> đã đăng bình luận chứa payload (không qua Output Encoding):</p>'
+            f'<div id="xss-visual" class="banner banner-vuln">Đang thực thi script...</div>'
+            f'<script nonce="{nonce}">{call}</script>'
+            '</div>'
+        )
     else:
-        data = '<pre>' + escape(stored.source) + '</pre>'
-    report = f'<script nonce="{nonce}">parent.postMessage({{lab:"stored-xss-v2",run:{js_literal(run)},executed:operations!==null,ops:operations}},"*")</script>'
-    response = HttpResponse('<!doctype html><meta charset="utf-8"><body>' + bootstrap + data + report)
-    response['Content-Security-Policy'] = f"sandbox allow-scripts; default-src 'none'; script-src 'nonce-{nonce}'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
+        comment_body = (
+            '<div class="comment">'
+            '<p class="author"><strong>attacker_demo</strong> đã đăng bình luận (đã áp dụng Output Encoding):</p>'
+            '<pre>' + escape(stored.source) + '</pre>'
+            '<div class="banner banner-safe">✓ Chuỗi &lt;script&gt; được hiển thị dưới dạng văn bản thuần. Không thực thi mã và không lộ cookie phiên.</div>'
+            '</div>'
+        )
+    report = (
+        f'<script nonce="{nonce}">'
+        'let cookieLeak="Không";'
+        'if(operations!==null){'
+        '  const box=document.getElementById("xss-visual");'
+        '  if(!hasSession){cookieLeak="Không có cookie (khách chưa đăng nhập)";}'
+        '  else if(httpOnlyOn){cookieLeak="Bị chặn bởi cờ HttpOnly";}'
+        '  else{cookieLeak="Lộ "+simulatedCookie;}'
+        '  if(box){'
+        '    box.textContent="";'
+        '    const title=document.createElement("div");'
+        '    const strong=document.createElement("strong");'
+        '    strong.textContent="⚠ STORED XSS ĐÃ THỰC THI trong ngữ cảnh của "+viewerName+" ("+operations.length+" thao tác API)";'
+        '    title.appendChild(strong);'
+        '    const line=document.createElement("div");'
+        '    line.textContent="Đọc document.cookie (mô phỏng): ";'
+        '    const val=document.createElement("code");'
+        '    if(httpOnlyOn&&hasSession)val.className="cookie-blocked";'
+        '    val.textContent=hasSession?(httpOnlyOn?"[Bị chặn bởi HttpOnly — JS không đọc được sessionid]":simulatedCookie):"(trống — chưa đăng nhập)";'
+        '    line.appendChild(val);'
+        '    box.appendChild(title);'
+        '    box.appendChild(line);'
+        '  }'
+        '}'
+        f'parent.postMessage({{lab:"stored-xss-v2",run:{js_literal(run)},executed:operations!==null,ops:operations,viewer:viewerName,httponly:httpOnlyOn,cookieLeak}},"*")'
+        '</script>'
+    )
+    html_doc = '<!doctype html><meta charset="utf-8">' + style + '<body>' + header_html + bootstrap + comment_body + report
+    response = HttpResponse(html_doc)
+    response['Content-Security-Policy'] = (
+        f"sandbox allow-scripts; default-src 'none'; script-src 'nonce-{nonce}'; "
+        f"style-src 'nonce-{nonce}'; connect-src 'none'; form-action 'none'; "
+        "base-uri 'none'; frame-ancestors 'self'"
+    )
     response['Referrer-Policy'] = 'no-referrer'
     return response
 

@@ -1,4 +1,6 @@
 # Xử lý nghiệp vụ
+import base64
+import binascii
 import csv
 import gzip
 import hashlib
@@ -46,8 +48,8 @@ class ValidateHeaders(APIView):
                     seen = set()
                     for key, value in headers.items():
                         lower = key.lower()
-                        if lower not in ('content-type', 'authorization', 'x-lab-note', 'if-none-match'):
-                            error = 'Tên header không được hỗ trợ trong Lab. Chỉ dùng Content-Type, Authorization, X-Lab-Note, If-None-Match.'
+                        if lower not in ('content-type', 'authorization', 'x-lab-note', 'if-none-match', 'prefer'):
+                            error = 'Tên header không được hỗ trợ trong Lab. Chỉ dùng Content-Type, Authorization, X-Lab-Note, If-None-Match, Prefer.'
                         elif lower in seen:
                             error = 'Header bị lặp với cách viết hoa/thường khác nhau.'
                         elif not isinstance(value, str):
@@ -138,7 +140,12 @@ class Items(APIView):
         if pk is None:
             return Response({'detail': 'Chỉ xóa theo id.'}, status=405)
         count, _ = Item.objects.filter(pk=pk).delete()
-        return Response({'message': 'Đã xóa bản ghi thành công.', 'id': pk}, status=200) if count else Response({'detail': 'Not found.'}, status=404)
+        if not count:
+            return Response({'detail': 'Not found.'}, status=404)
+        prefer = request.headers.get('Prefer', '').lower()
+        if request.query_params.get('no_content') in ('1', 'true') or 'return=minimal' in prefer:
+            return Response(status=204)
+        return Response({'message': 'Đã xóa bản ghi thành công.', 'id': pk}, status=200)
 
 
 class Dataset(APIView):
@@ -199,25 +206,37 @@ class Dataset(APIView):
 
 
 class Identity:
-    def __init__(self, name):
+    def __init__(self, name, scheme='Bearer', decoded=''):
         self.name = name
+        self.scheme = scheme
+        self.decoded = decoded
         self.is_authenticated = True
 
 
 class TestAuthentication:
     def authenticate(self, request):
-        header = request.headers.get('Authorization', '')
+        header = request.headers.get('Authorization', '').strip()
         if not header:
             return None
         # Public test identities, deliberately contain no real account credentials.
-        identities = {'Bearer lab-reader': 'reader', 'Bearer lab-writer': 'writer'}
-        if header not in identities:
-            from rest_framework.exceptions import AuthenticationFailed
-            raise AuthenticationFailed('Invalid synthetic identity.')
-        return Identity(identities[header]), None
+        bearer_identities = {'Bearer lab-reader': 'reader', 'Bearer lab-writer': 'writer'}
+        if header in bearer_identities:
+            return Identity(bearer_identities[header], 'Bearer'), None
+        if header.startswith('Basic '):
+            token = header[6:].strip()
+            try:
+                decoded = base64.b64decode(token, validate=True).decode('utf-8')
+            except (binascii.Error, ValueError, UnicodeDecodeError):
+                from rest_framework.exceptions import AuthenticationFailed
+                raise AuthenticationFailed('Invalid synthetic Basic Auth encoding.')
+            basic_identities = {'lab-reader:demo': 'reader', 'lab-writer:demo': 'writer'}
+            if decoded in basic_identities:
+                return Identity(basic_identities[decoded], 'Basic', decoded), None
+        from rest_framework.exceptions import AuthenticationFailed
+        raise AuthenticationFailed('Invalid synthetic identity.')
 
     def authenticate_header(self, request):
-        return 'Bearer realm="synthetic-local-lab"'
+        return 'Bearer realm="synthetic-local-lab", Basic realm="synthetic-local-lab"'
 
 
 class Probe(APIView):
@@ -225,10 +244,19 @@ class Probe(APIView):
 
     def get(self, request):
         if request.user is None:
-            return Response({'detail': 'Synthetic identity required.'}, status=401, headers={'WWW-Authenticate': 'Bearer'})
+            return Response({'detail': 'Synthetic identity required.'}, status=401,
+                            headers={'WWW-Authenticate': 'Bearer realm="synthetic-local-lab", Basic realm="synthetic-local-lab"'})
         if request.user.name != 'writer':
-            return Response({'detail': 'Writer test identity required.'}, status=403)
-        return Response({'identity': 'writer', 'detail': 'Synthetic access granted; no account data.'})
+            payload = {'detail': 'Writer test identity required.', 'scheme': request.user.scheme}
+            if request.user.scheme == 'Basic':
+                payload['decoded_basic'] = request.user.decoded
+                payload['security_note'] = 'Base64 chỉ là mã hóa biểu diễn (có thể giải mã ngược ngay), không phải mã hóa bảo mật.'
+            return Response(payload, status=403)
+        payload = {'identity': 'writer', 'scheme': request.user.scheme, 'detail': 'Synthetic access granted; no account data.'}
+        if request.user.scheme == 'Basic':
+            payload['decoded_basic'] = request.user.decoded
+            payload['security_note'] = 'Base64 chỉ là mã hóa biểu diễn (có thể giải mã ngược ngay), không phải mã hóa bảo mật.'
+        return Response(payload)
 
 
 class Rate(APIView):

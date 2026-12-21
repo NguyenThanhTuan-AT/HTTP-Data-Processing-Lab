@@ -8,7 +8,8 @@ DEBUG = False
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
 INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.staticfiles', 'rest_framework', 'research']
 MIDDLEWARE = ['research.middleware.LocalOnly', 'django.middleware.security.SecurityMiddleware',
-              'django.middleware.common.CommonMiddleware', 'research.middleware.Measurement']
+              'django.middleware.common.CommonMiddleware', 'research.middleware.Measurement',
+              'research.middleware.GzipJsonRequestMiddleware']
 ROOT_URLCONF = 'research.urls'
 TEMPLATES = [{'BACKEND': 'django.template.backends.django.DjangoTemplates',
               'DIRS': [BASE_DIR / 'research' / 'templates'], 'APP_DIRS': True}]

@@ -18,7 +18,7 @@ const sandbox={console,URL,URLSearchParams,Date,JSON,Number,Math,Object,String,p
  window:{addEventListener:(t,fn)=>messages.add(fn),removeEventListener:(t,fn)=>messages.delete(fn)},
  setTimeout(fn,ms){const key=timers.size+1;timers.set(key,{fn,ms});return key},clearTimeout:id=>timers.delete(id),
  clearInspector(note){sandbox.inspectorResponse=null;get('metrics').textContent=note},renderResponseBody(){get('response-body').textContent=sandbox.inspectorResponse?.text||''},resizeJSONDisplay(){},refreshEvents:async()=>{refreshes++},
- send:async(method,path,body,headers)=>{requests.push({method,path,body,headers});const token=headers?.Authorization===undefined?undefined:new Headers({Authorization:headers.Authorization}).get("Authorization");let status=200,data={};if(path.endsWith('probe/'))status=token==='Bearer lab-writer'?200:token==='Bearer lab-reader'?403:401;else if(path.endsWith('rate/')){status=429;data={detail:'limited'}}else if(path.endsWith('payloads/')){if(method==='POST'){status=201;data=sample}else data={payloads:[],items:JSON.parse(JSON.stringify(items))}}else if(path.endsWith('data/')){if(method==='PATCH')items[0].quantity=JSON.parse(body).quantity;data={items:JSON.parse(JSON.stringify(items))}}const text=JSON.stringify(data);sandbox.inspectorResponse={text,status};get('metrics').textContent=String(status);return {status,text,data,headers:{'retry-after':'60'},latency_ms:1,size_bytes:text.length};}
+ send:async(method,path,body,headers)=>{requests.push({method,path,body,headers});const token=headers?.Authorization===undefined?undefined:new Headers({Authorization:headers.Authorization}).get("Authorization");let status=200,data={};if(path.endsWith('probe/'))status=(token==='Bearer lab-writer'||token==='Basic bGFiLXdyaXRlcjpkZW1v')?200:(token==='Bearer lab-reader'||token==='Basic bGFiLXJlYWRlcjpkZW1v')?403:401;else if(path.endsWith('rate/')){status=429;data={detail:'limited'}}else if(path.endsWith('payloads/')){if(method==='POST'){status=201;data=sample}else data={payloads:[],items:JSON.parse(JSON.stringify(items))}}else if(path.endsWith('data/')){if(method==='PATCH')items[0].quantity=JSON.parse(body).quantity;data={items:JSON.parse(JSON.stringify(items))}}const text=JSON.stringify(data);sandbox.inspectorResponse={text,status};get('metrics').textContent=String(status);return {status,text,data,headers:{'retry-after':'60'},latency_ms:1,size_bytes:text.length};}
 };
 get('auth-case').value='missing';get('rate-identity').value='lab-reader';get('rate-count').value='8';get('security-message').value='test';
 const context=vm.createContext(sandbox);vm.runInContext(fs.readFileSync('research/static/security.js','utf8'),context);
@@ -64,6 +64,18 @@ let checks=0;function check(fn){fn();checks++}
  check(()=>assert.match(get('xss-verdict').textContent,/Chưa xác nhận/));
  check(()=>assert.equal(requests.filter(r=>r.method==='PATCH').length,1));
  run("securityBusy=true;selectSecurityTab('rate')");check(()=>assert.equal(run('securityTab'),'xss'));run('securityBusy=false');
+ get('auth-case').value='basic_writer';get('auth-case').fire('change');
+ check(()=>assert.equal(get('auth-authorization').value,'Basic bGFiLXdyaXRlcjpkZW1v'));
+ get('auth-form').fire('submit');await settle();
+ check(()=>assert.equal(sandbox.results.at(-1).actual,200));check(()=>assert.equal(sandbox.results.at(-1).passed,true));
+ get('xss-viewer').value='lab_admin';get('xss-httponly').checked=true;
+ const p4=run("runXss('vulnerable')");await settle();
+ const f4=get('xss-frame'),u4=new URL(f4.src,'http://localhost');
+ check(()=>assert.equal(f4.hidden,false));
+ check(()=>assert.equal(u4.searchParams.get('viewer'),'lab_admin'));
+ check(()=>assert.equal(u4.searchParams.get('httponly'),'1'));
+ notify({origin:'null',source:f4.contentWindow,data:{lab:'stored-xss-v2',run:u4.searchParams.get('run'),executed:true,ops:sample.ops,cookieLeak:'Bị chặn bởi cờ HttpOnly'}});await p4;
+ check(()=>assert.equal(run("xssComparisons.get(1).vulnerable.cookie"),'Bị chặn bởi cờ HttpOnly'));
  check(()=>assert.ok(refreshes>=4));
  console.log(`PASS: ${checks} independent security UI assertions (HTTP scope, reset/tab isolation, rate observations, snapshots, XSS source/origin and timeout).`);
 })().catch(e=>{console.error(e);process.exitCode=1});

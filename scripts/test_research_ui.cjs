@@ -162,6 +162,22 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   assert.equal(details.open, true); assert.equal(sbStore.get('http-sidebar-collapsed'), '1'); assertions++;
   sbHandlers.click();
   assert.equal(root.dataset.sidebar, 'expanded'); assert.equal(sbStore.get('http-sidebar-collapsed'), '0'); assertions++;
+  // Exercise inspector hide/show toggle and persistence.
+  run(source.slice(source.indexOf('function initInspectorToggle('), source.lastIndexOf('initInspectorToggle(document.documentElement')));
+  const initInspector = run('initInspectorToggle');
+  const inspStore = new Map();
+  const inspStorage = {getItem:k=>inspStore.get(k), setItem:(k,v)=>inspStore.set(k,v)};
+  const inspRoot = {dataset:{}}, inspHandlers = {}, inspAttrs = {}, inspSpan = {textContent:''};
+  const inspToggle = {querySelector:()=>inspSpan, setAttribute(k,v){inspAttrs[k]=v;}, addEventListener(t,fn){inspHandlers[t]=fn;}};
+  initInspector(inspRoot, inspToggle, inspStorage);
+  assert.equal(inspRoot.dataset.inspector, 'visible'); assert.equal(inspAttrs['aria-pressed'], 'false'); assertions++;
+  inspHandlers.click();
+  assert.equal(inspRoot.dataset.inspector, 'hidden'); assert.equal(inspAttrs['aria-pressed'], 'true');
+  assert.equal(inspStore.get('http-inspector-hidden'), '1'); assertions++;
+  inspHandlers.click();
+  assert.equal(inspRoot.dataset.inspector, 'visible'); assert.equal(inspStore.get('http-inspector-hidden'), '0'); assertions++;
+  // Prefer header is accepted by client-side header validator.
+  assert.equal(run('validateHeaders({"Prefer":"return=minimal"}).Prefer'), 'return=minimal'); assertions++;
   // Exercise active state switching between experiment buttons and anchor links (#usage / #journal).
   const navItems = [
     {tagName:'BUTTON', selector:'button[data-page="tn04"]', active:true, attrs:{}, matches(s){return s===this.selector;}, classList:{toggle(c,v){if(c==='active')navItems[0].active=v;}}, setAttribute(k,v){this.attrs[k]=v;}, removeAttribute(k){delete this.attrs[k];}},

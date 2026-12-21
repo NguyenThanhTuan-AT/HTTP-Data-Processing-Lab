@@ -23,12 +23,12 @@ Các đường dẫn dưới đây tương đối so với `/api/research/`.
 | `items/` | POST | name, quantity | 201, 400, 409 |
 | `items/ID/` | GET | ID | 200, 404 |
 | `items/ID/` | PUT, PATCH | name, quantity | 200, 400, 404 |
-| `items/ID/` | DELETE | ID | 200, 404 |
+| `items/ID/` | DELETE | ID (`?no_content=1` hoặc `Prefer: return=minimal` → 204) | 200, 204, 404 |
 | `dataset/` | GET | count, name, quantity, representation, encoding (+ If-None-Match) | 200, 304, 400 |
-| `probe/` | GET | Authorization | 200, 401, 403 |
+| `probe/` | GET | Authorization (`Bearer` hoặc `Basic` giả) | 200, 401, 403 |
 | `rate/` | GET | Authorization | 200, 401, 429 |
 | `xss/payloads/` | GET, POST | source (POST) | 200, 201, 400, 409 |
-| `xss/render/ID/` | GET | mode, run | 200, 400, 404 |
+| `xss/render/ID/` | GET | mode, run, viewer (tùy chọn), httponly (0\|1) | 200, 400, 404 |
 | `xss/data/` | GET | id tùy chọn | 200, 400, 404 |
 | `xss/data/` | POST | name, quantity | 201, 400, 409 |
 | `xss/data/` | PUT, PATCH | id, trường cần sửa | 200, 400, 404 |
@@ -38,7 +38,7 @@ Các đường dẫn dưới đây tương đối so với `/api/research/`.
 | `xss/render/` | GET | mode | 200, 400, 404 |
 | `events/` | GET | export=csv tùy chọn | 200 |
 
-Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content-Type: application/json`. Method không được hỗ trợ trả 405; media type sai có thể trả 415.
+Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content-Type: application/json`; middleware `GzipJsonRequestMiddleware` tự động giải nén các yêu cầu JSON gửi kèm `Content-Encoding: gzip` (trả `400` nếu gói nén lỗi, `413` nếu kích thước sau giải nén vượt giới hạn, và gắn header `X-Lab-Request-Decompressed`). Method không được hỗ trợ trả 405; media type sai có thể trả 415.
 
 ## Quy tắc dữ liệu
 
@@ -46,7 +46,7 @@ Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content
 - CRUD tối đa 200 bản ghi; Stored XSS tối đa 500 bản ghi dữ liệu, 200 payload.
 - Dataset: count từ 1 đến 500, representation là json hoặc csv, encoding là identity hoặc gzip; trả về strong `ETag` (`Cache-Control: no-cache`) và trả `304 Not Modified` (0 byte body) khi `If-None-Match` khớp.
 - PUT yêu cầu đủ các trường có thể cập nhật; PATCH chỉ cập nhật các trường được gửi.
-- DELETE CRUD thành công trả JSON có message và id thực. ID không tồn tại trả 404.
+- DELETE CRUD mặc định trả `200 OK` kèm JSON có message và id thực; trả `204 No Content` (body rỗng 0 byte) khi truyền `?no_content=1` hoặc header `Prefer: return=minimal`. ID không tồn tại trả 404.
 - Đọc và tải nhật ký không tạo Event mới.
 
 ## HTTP Inspector
@@ -57,6 +57,6 @@ Request ghi thông tin do Lab cấu hình, che một số trường nhạy cảm
 
 ## Phạm vi thực nghiệm
 
-Ứng dụng chỉ nhận kết nối localhost, kiểm tra origin và giới hạn yêu cầu từ giao diện trong namespace `/api/research/`. Không chuyển tiếp đến website bên ngoài. Xác thực và rate limit sử dụng danh tính giả `lab-reader`, `lab-writer`; không phải hệ thống tài khoản thực.
+Ứng dụng chỉ nhận kết nối localhost, kiểm tra origin và giới hạn yêu cầu từ giao diện trong namespace `/api/research/`. Không chuyển tiếp đến website bên ngoài. Xác thực và rate limit sử dụng danh tính giả `lab-reader`, `lab-writer` (hỗ trợ cả `Bearer` và `Basic` Base64 `lab-reader:demo` / `lab-writer:demo` để đối chiếu); không phải hệ thống tài khoản thực.
 
 Event lưu tối đa 500 metadata yêu cầu gồm thời điểm, method, path, status, thời gian xử lý và kích thước body; không lưu query, header hay nội dung body.
