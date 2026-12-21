@@ -10,11 +10,12 @@ class Element {
  replaceWith(e){elements[this.id]=e} focus(){}
 }
 const elements={},get=id=>elements[id]??=new Element(id);
-const tabs=['auth','rate','xss'].map(key=>{const e=new Element('tab-'+key);e.dataset.securityTab=key;return e}),panels=tabs.map(e=>{const p=new Element(e.dataset.securityTab);p.dataset.securityPanel=e.dataset.securityTab;return p});
+const tabs=['auth','rate'].map(key=>{const e=new Element('tab-'+key);e.dataset.securityTab=key;return e}),panels=tabs.map(e=>{const p=new Element(e.dataset.securityTab);p.dataset.securityPanel=e.dataset.securityTab;return p});
+const xssViews=['summary','history'].map(key=>{const e=new Element('xss-tab-'+key);e.dataset.xssView=key;return e}),xssPanels=xssViews.map(e=>{const p=new Element('xss-panel-'+e.dataset.xssView);p.dataset.xssPanel=e.dataset.xssView;return p});
 const timers=new Map(),messages=new Set(),requests=[];let refreshes=0;const items=[{id:1,name:"Laptop",quantity:10}];const sample={id:1,method:"PATCH",source:'<script>lab.demo("PATCH", {"id":1,"quantity":1});</script>',ops:[{method:"PATCH",params:{id:1,quantity:1}}]};
 const sandbox={console,URL,URLSearchParams,Date,JSON,Number,Math,Object,String,performance,crypto:require("node:crypto").webcrypto,
  $:get,api:'/api/research/',results:[],inspectorResponse:null,
- document:{querySelectorAll(selector){if(selector==='[data-security-tab]')return tabs;if(selector==='[data-security-panel]')return panels;if(selector==='[data-xss-method]')return [];return tabs;},querySelector(selector){if(selector.includes('data-page'))return get('sidebar');return tabs.find(e=>selector.includes(e.dataset.securityTab));},createElement:()=>new Element('new')},
+ document:{querySelectorAll(selector){if(selector==='[data-security-tab]')return tabs;if(selector==='[data-security-panel]')return panels;if(selector==='[data-xss-view]')return xssViews;if(selector==='[data-xss-panel]')return xssPanels;if(selector==='[data-page="tn04"]')return [get('sidebar-tn04')];if(selector==='[data-page="xss-lab"]')return [get('sidebar-xss')];if(selector==='[data-xss-method]')return [];return tabs;},querySelector(selector){if(selector.includes('data-page'))return get('sidebar-tn04');return tabs.find(e=>selector.includes(e.dataset.securityTab));},createElement:()=>new Element('new')},
  window:{addEventListener:(t,fn)=>messages.add(fn),removeEventListener:(t,fn)=>messages.delete(fn)},
  setTimeout(fn,ms){const key=timers.size+1;timers.set(key,{fn,ms});return key},clearTimeout:id=>timers.delete(id),
  clearInspector(note){sandbox.inspectorResponse=null;get('metrics').textContent=note},renderResponseBody(){get('response-body').textContent=sandbox.inspectorResponse?.text||''},resizeJSONDisplay(){},refreshEvents:async()=>{refreshes++},
@@ -142,5 +143,12 @@ let checks=0;function check(fn){fn();checks++}
  // Same identifier but a different stored source must not reuse the previous comparison.
  select({...customRow,source:'Different source'});
  check(()=>assert.equal(get('xss-comparison').hidden,true));
+ // Dedicated Stored XSS Step-3 view sub-tabs toggle summary vs history cleanly.
+ run("selectXssView('history')");
+ check(()=>assert.equal(xssPanels[0].hidden,true));
+ check(()=>assert.equal(xssPanels[1].hidden,false));
+ run("selectXssView('summary')");
+ check(()=>assert.equal(xssPanels[0].hidden,false));
+ check(()=>assert.equal(xssPanels[1].hidden,true));
  console.log(`PASS: ${checks} independent security UI assertions (HTTP scope, reset/tab isolation, rate observations, snapshots, XSS source/origin and timeout).`);
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -189,10 +189,25 @@ h1{font-size:24px}
 #tn04 p{margin:6px 0;line-height:1.4}
 #tn04 .panel{margin:8px 0;padding:8px 0}
 #tn04 .panel h2{margin:0 0 6px}
-#tn04 iframe{height:230px;border-radius:8px;margin:8px 0}
+#tn04 iframe,#xss-lab iframe{height:230px;border-radius:8px;margin:10px 0}
+.xss-step{margin:12px 0;padding:13px 14px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.xss-step h2{display:flex;align-items:center;gap:8px;font-size:15.5px;margin:0}
+.xss-step h3{font-size:13.5px;margin:10px 0 6px;color:var(--text)}
+.step-badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;background:var(--accent);color:var(--surface);font:700 12px/1 "Segoe UI",sans-serif;flex-shrink:0}
+.xss-selected-pill{font:600 12px Consolas,monospace;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.xss-policy-pill{margin:4px 0 8px;padding:7px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font-size:12.5px;color:var(--text)}
+.xss-verdict-box{margin:8px 0 0;padding:9px 11px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font-size:13px;line-height:1.45;color:var(--text)}
+button.danger{background:#b91c1c;border-color:#b91c1c;color:#fff}
+:root[data-theme=dark] button.danger{background:#dc2626;border-color:#dc2626;color:#fff}
+.xss-subtabs{display:flex;gap:5px;flex-wrap:wrap}
+.xss-subtabs button{padding:5px 10px;font-size:12.5px;border-radius:6px}
+.xss-subtabs [aria-selected="true"]{background:var(--accent);color:var(--surface);border-color:var(--accent);font-weight:600}
+.xss-data-section{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.xss-data-actions{display:flex;gap:6px;flex-wrap:wrap}
+.xss-data-actions button{padding:5px 10px;font-size:12.5px}
 .xss-session-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:8px 0}
 .xss-session-bar>label:first-child{flex:1 1 220px;margin:0}
-.xss-httponly{display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--code);cursor:pointer;font-size:13px;user-select:none}
+.xss-httponly{display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer;font-size:13px;user-select:none}
 .xss-httponly input{width:auto;margin:0;accent-color:var(--accent)}
 #tn04 .columns{gap:10px}
 #dataset-results,#results-4 .table-wrap{max-height:none}
@@ -248,14 +263,14 @@ main{container-type:inline-size}
 .security-results th,.security-results td{padding:6px;font-size:13px;overflow-wrap:anywhere}
 .security-results th{white-space:nowrap}
 .security-results button{padding:3px 8px}
-#security-error:empty{display:none}
+#security-error:empty,#xss-error:empty{display:none}
 #security-xss .panel>.columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @container(max-width:640px){#tn04 form>.columns,#security-auth form>.columns{grid-template-columns:minmax(0,1fr)}}
 @container(max-width:420px){#security-xss .panel>.columns{grid-template-columns:minmax(0,1fr)}}
 
 .xss-methods,.xss-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
 .xss-template-groups .xss-methods{align-items:center;margin:5px 0}
-.xss-group-label{font-size:12px;color:var(--muted);min-width:60px}
+.xss-group-label{font-size:12px;font-weight:600;color:var(--muted);min-width:74px}
 .xss-snapshots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .xss-snapshots pre{margin:4px 0;max-height:220px}
 .xss-snapshots h3{margin:5px 0}
@@ -328,15 +343,15 @@ main{container-type:inline-size}
 #lab-workspace .table-wrap{max-height:230px;overscroll-behavior:contain}
 #lab-workspace .security-results{max-height:220px}
 /* Grow these result tables with rows; the workspace handles vertical scrolling. */
-#lab-workspace #results-auth,#lab-workspace #results-rate,#lab-workspace #dataset-results{max-height:none}
+#lab-workspace #results-auth,#lab-workspace #results-rate,#lab-workspace #results-xss,#lab-workspace #dataset-results{max-height:none}
 #lab-workspace table th,#lab-workspace table td{padding:7px 8px;line-height:1.35}
 #lab-workspace table th{position:sticky;top:0;background:var(--surface);z-index:1}
 #lab-workspace .security-tabs{gap:5px;margin-bottom:10px;padding-bottom:6px}
 #lab-workspace .security-tabs button{padding:7px 10px;font-size:13px}
 #lab-workspace .xss-methods,#lab-workspace .xss-actions{margin:8px 0;gap:6px}
-#lab-workspace .xss-methods button{padding:6px 10px;font-size:13px}
-#lab-workspace .xss-actions button{padding:7px 10px}
-#lab-workspace #xss-source{height:105px;min-height:86px;max-height:420px;padding:8px;line-height:1.5;overflow:auto;white-space:pre}
+#lab-workspace .xss-methods button{padding:5px 10px;font-size:12.5px;font-family:"Segoe UI",sans-serif;font-weight:600}
+#lab-workspace .xss-actions button{padding:8px 12px;font-weight:600}
+#lab-workspace #xss-source{height:84px;min-height:72px;max-height:360px;padding:8px;line-height:1.45;overflow:auto;white-space:pre}
 #lab-workspace #xss-method-note,#lab-workspace #xss-verdict{margin:5px 0 8px}
 #lab-workspace .xss-saved{max-width:240px;min-width:140px;flex:0 1 44%}
 #lab-workspace #xss-selected,#lab-workspace #xss-save-status{font-size:12px;color:var(--muted)}

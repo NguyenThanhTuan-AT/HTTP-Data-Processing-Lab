@@ -36,7 +36,7 @@ class SharedInspectorLayoutTests(TestCase):
         parser = WorkspaceParser()
         parser.feed(response.content.decode('utf-8'))
         self.assertTrue(all(count == 1 for count in parser.ids.values()))
-        for identifier in ('workbench', 'tn02', 'tn03', 'tn04', 'workspace-divider', 'inspector-host'):
+        for identifier in ('workbench', 'tn02', 'tn03', 'tn04', 'xss-lab', 'workspace-divider', 'inspector-host'):
             self.assertIn('lab-workspace', parser.parents[identifier])
         self.assertContains(response, 'id="workspace-divider" role="separator"')
         self.assertContains(response, 'aria-orientation="vertical"')
@@ -71,6 +71,9 @@ class SharedInspectorLayoutTests(TestCase):
         aside_html = html.split('<aside', 1)[1].split('</aside>', 1)[0]
         self.assertIn('id="theme"', aside_html)
         self.assertIn('id="inspector-toggle"', aside_html)
-        self.assertGreaterEqual(aside_html.count('<svg '), 9)
+        self.assertIn('data-page="xss-lab"', aside_html)
+        self.assertGreaterEqual(aside_html.count('<svg '), 10)
         self.assertContains(response, 'id="xss-viewer"')
         self.assertContains(response, 'id="xss-httponly"')
+        self.assertContains(response, 'id="xss-tab-summary"')
+        self.assertContains(response, 'id="xss-tab-history"')
