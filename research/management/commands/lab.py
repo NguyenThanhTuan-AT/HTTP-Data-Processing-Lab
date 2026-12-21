@@ -4,17 +4,18 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from research.models import Event, Item
+from research.models import Event, Item, StoredDemo, XssItem, XssPayload
+from research.xss_lab import SEED
 
 
 class Command(BaseCommand):
     help = (
         'Bảo trì Lab: logs all | logs <số ngày> | '
-        'crud clear | crud reset | crud id. Thêm --yes để bỏ qua xác nhận.'
+        'crud clear | crud reset | crud id | xss reset. Thêm --yes để bỏ qua xác nhận.'
     )
 
     def add_arguments(self, parser):
-        parser.add_argument('target', choices=('logs', 'crud'))
+        parser.add_argument('target', choices=('logs', 'crud', 'xss'))
         parser.add_argument('action')
         parser.add_argument('--yes', action='store_true', help='Xác nhận xóa hoặc đặt lại.')
 
@@ -34,8 +35,10 @@ class Command(BaseCommand):
         target, action, yes = options['target'], options['action'], options['yes']
         if target == 'logs':
             self.clear_logs(action, yes)
-        else:
+        elif target == 'crud':
             self.maintain_crud(action, yes)
+        else:
+            self.reset_xss(action, yes)
 
     def clear_logs(self, action, yes):
         events = Event.objects.all()
@@ -86,3 +89,32 @@ class Command(BaseCommand):
         if reset_id:
             self.stdout.write(self.style.SUCCESS('ID tiếp theo: 1 (nếu không có thao tác tạo mới khác).'))
         self.stdout.write(self.style.SUCCESS('Nhật ký HTTP và Stored XSS không bị thay đổi.'))
+
+    def reset_xss(self, action, yes):
+        if action != 'reset':
+            raise CommandError('Dùng xss reset.')
+        if connection.vendor != 'sqlite':
+            raise CommandError('Đặt lại ID chỉ được hỗ trợ với SQLite của Lab.')
+        models = (XssItem, XssPayload, StoredDemo)
+        message = (
+            f'Đặt lại Stored XSS: xóa {XssItem.objects.count()} bản ghi hiện tại, '
+            f'{XssPayload.objects.count()} payload và {StoredDemo.objects.count()} payload kiểu cũ; '
+            'khôi phục 3 bản ghi mẫu và đặt lại ID. Giữ nguyên CRUD và nhật ký HTTP.'
+        )
+        if not self.confirm(message, yes):
+            return
+        with transaction.atomic():
+            for model in models:
+                model.objects.all().delete()
+            with connection.cursor() as cursor:
+                for model in models:
+                    cursor.execute('DELETE FROM sqlite_sequence WHERE name = %s', [model._meta.db_table])
+            XssItem.objects.bulk_create([
+                XssItem(id=i, name=name, quantity=quantity)
+                for i, (name, quantity) in enumerate(SEED, 1)
+            ])
+        self.stdout.write(self.style.SUCCESS(
+            'Đã đặt lại Stored XSS: 3 bản ghi mẫu (ID 1–3), 0 payload. '
+            'ID dữ liệu mới bắt đầu từ 4, ID payload từ 1.'
+        ))
+        self.stdout.write('CRUD và nhật ký HTTP không bị thay đổi. Tải lại trang Lab để làm mới giao diện.')

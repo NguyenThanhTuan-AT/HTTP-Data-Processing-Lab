@@ -254,6 +254,12 @@ main{container-type:inline-size}
 @container(max-width:420px){#security-xss .panel>.columns{grid-template-columns:minmax(0,1fr)}}
 
 .xss-methods,.xss-actions{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.xss-template-groups .xss-methods{align-items:center;margin:5px 0}
+.xss-group-label{font-size:12px;color:var(--muted);min-width:60px}
+.xss-snapshots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.xss-snapshots pre{margin:4px 0;max-height:220px}
+.xss-snapshots h3{margin:5px 0}
+@container(max-width:460px){.xss-snapshots{grid-template-columns:1fr}}
 .xss-methods button{font-family:Consolas,monospace;font-weight:600}
 .xss-methods button[aria-pressed="true"]{background:var(--accent);color:var(--surface);border-color:var(--accent)}
 .xss-saved{min-width:160px;margin:0}
@@ -335,7 +341,8 @@ main{container-type:inline-size}
 #lab-workspace .xss-saved{max-width:240px;min-width:140px;flex:0 1 44%}
 #lab-workspace #xss-selected,#lab-workspace #xss-save-status{font-size:12px;color:var(--muted)}
 #lab-workspace .xss-items{max-height:166px}
-#lab-workspace #xss-comparison .table-wrap{max-height:170px}
+#lab-workspace #xss-comparison .table-wrap{max-height:none}
+#xss-comparison td{overflow-wrap:anywhere}
 #inspector-host{margin:0;padding:0}
 #inspector-host>#http-inspector{padding:15px;margin:0;border:1px solid var(--line)}
 #http-inspector h2{font-size:19px;margin:0 0 10px;letter-spacing:-.25px}

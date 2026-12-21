@@ -18,7 +18,7 @@ const sandbox={console,URL,URLSearchParams,Date,JSON,Number,Math,Object,String,p
  window:{addEventListener:(t,fn)=>messages.add(fn),removeEventListener:(t,fn)=>messages.delete(fn)},
  setTimeout(fn,ms){const key=timers.size+1;timers.set(key,{fn,ms});return key},clearTimeout:id=>timers.delete(id),
  clearInspector(note){sandbox.inspectorResponse=null;get('metrics').textContent=note},renderResponseBody(){get('response-body').textContent=sandbox.inspectorResponse?.text||''},resizeJSONDisplay(){},refreshEvents:async()=>{refreshes++},
- send:async(method,path,body,headers)=>{requests.push({method,path,body,headers});const token=headers?.Authorization===undefined?undefined:new Headers({Authorization:headers.Authorization}).get("Authorization");let status=200,data={};if(path.endsWith('probe/'))status=(token==='Bearer lab-writer'||token==='Basic bGFiLXdyaXRlcjpkZW1v')?200:(token==='Bearer lab-reader'||token==='Basic bGFiLXJlYWRlcjpkZW1v')?403:401;else if(path.endsWith('rate/')){status=429;data={detail:'limited'}}else if(path.endsWith('payloads/')){if(method==='POST'){status=201;data=sample}else data={payloads:[],items:JSON.parse(JSON.stringify(items))}}else if(path.endsWith('data/')){if(method==='PATCH')items[0].quantity=JSON.parse(body).quantity;data={items:JSON.parse(JSON.stringify(items))}}const text=JSON.stringify(data);sandbox.inspectorResponse={text,status};get('metrics').textContent=String(status);return {status,text,data,headers:{'retry-after':'60'},latency_ms:1,size_bytes:text.length};}
+ send:async(method,path,body,headers)=>{requests.push({method,path,body,headers});const token=headers?.Authorization===undefined?undefined:new Headers({Authorization:headers.Authorization}).get("Authorization");let status=200,data={};if(path.endsWith('probe/'))status=(token==='Bearer lab-writer'||token==='Basic bGFiLXdyaXRlcjpkZW1v')?200:(token==='Bearer lab-reader'||token==='Basic bGFiLXJlYWRlcjpkZW1v')?403:401;else if(path.endsWith('rate/')){status=429;data={detail:'limited'}}else if(path.endsWith('payloads/')){if(method==='POST'){status=201;data=sample}else data={payloads:[],items:JSON.parse(JSON.stringify(items))}}else if(path.endsWith('data/')){if(method!=='GET'&&!token)status=401;else if(method==='DELETE'&&token==='Bearer xss-user-demo')status=403;else if(method==='PATCH')items[0].quantity=JSON.parse(body).quantity;data={items:JSON.parse(JSON.stringify(items))}}const text=JSON.stringify(data);sandbox.inspectorResponse={text,status};get('metrics').textContent=String(status);return {status,text,data,headers:{'retry-after':'60'},latency_ms:1,size_bytes:text.length};}
 };
 get('auth-case').value='missing';get('rate-identity').value='lab-reader';get('rate-count').value='8';get('security-message').value='test';
 const context=vm.createContext(sandbox);vm.runInContext(fs.readFileSync('research/static/security.js','utf8'),context);
@@ -42,7 +42,7 @@ let checks=0;function check(fn){fn();checks++}
  run("selectSecurityTab('xss')");await settle();check(()=>assert.equal(requests.at(-1).path,'/api/research/xss/payloads/'));
  get('xss-form').fire('submit');await settle();check(()=>assert.equal(requests.at(-1).path,'/api/research/xss/payloads/'));
  check(()=>assert.equal(run('xssSelected.id'),1));
- const notify=e=>[...messages].forEach(fn=>fn(e));
+ const notify=e=>[...messages].forEach(fn=>fn({...e,data:{viewer:get('xss-viewer').value||'victim_demo',httponly:!!get('xss-httponly').checked,local:[],...e.data}}));
  const p1=run("runXss('vulnerable')");await settle();
  const frame=get('xss-frame'),runId=new URL(frame.src,'http://localhost').searchParams.get('run');
  check(()=>assert.match(frame.src,/mode=vulnerable/));
@@ -59,7 +59,7 @@ let checks=0;function check(fn){fn();checks++}
  notify({origin:'null',source:frame.contentWindow,data:{lab:'stored-xss-v2',run:r2,executed:true,ops:sample.ops}});
  notify({origin:'null',source:f2.contentWindow,data:{lab:'stored-xss-v2',run:r2,executed:false,ops:null}});await p2;
  check(()=>assert.equal(requests.filter(r=>r.method==='PATCH').length,1));check(()=>assert.equal(items[0].quantity,1));
- check(()=>assert.equal(run("xssComparisons.get(1).escaped.impact"),'Không'));
+ check(()=>assert.equal(run("xssComparisons.get(\"1|victim_demo|0\").escaped.impact"),'Không'));
  const p3=run("runXss('vulnerable')");await settle();[...timers.values()].find(t=>t.ms===7000).fn();await p3;
  check(()=>assert.match(get('xss-verdict').textContent,/Chưa xác nhận/));
  check(()=>assert.equal(requests.filter(r=>r.method==='PATCH').length,1));
@@ -74,8 +74,73 @@ let checks=0;function check(fn){fn();checks++}
  check(()=>assert.equal(f4.hidden,false));
  check(()=>assert.equal(u4.searchParams.get('viewer'),'lab_admin'));
  check(()=>assert.equal(u4.searchParams.get('httponly'),'1'));
- notify({origin:'null',source:f4.contentWindow,data:{lab:'stored-xss-v2',run:u4.searchParams.get('run'),executed:true,ops:sample.ops,cookieLeak:'Bị chặn bởi cờ HttpOnly'}});await p4;
- check(()=>assert.equal(run("xssComparisons.get(1).vulnerable.cookie"),'Bị chặn bởi cờ HttpOnly'));
+ notify({origin:'null',source:f4.contentWindow,data:{lab:'stored-xss-v2',run:u4.searchParams.get('run'),executed:true,ops:sample.ops}});await p4;
+ check(()=>assert.equal(run("xssComparisons.get(\"1|lab_admin|1\").vulnerable.cookie"),'Không yêu cầu'));
  check(()=>assert.ok(refreshes>=4));
+ check(()=>assert.equal(requests.filter(r=>r.method==='PATCH').at(-1).headers.Authorization,'Bearer xss-admin-demo'));
+ check(()=>assert.equal(get('xss-comparison').hidden,true));
+ get('xss-viewer').value='guest';get('xss-httponly').checked=false;get('xss-viewer').fire('change');
+ const guest=run("runXss('vulnerable')");await settle();const fg=get('xss-frame'),rg=new URL(fg.src,'http://localhost').searchParams.get('run');
+ const prev=requests.length;
+ notify({origin:'null',source:fg.contentWindow,data:{lab:'stored-xss-v2',run:rg,executed:true,ops:sample.ops,viewer:'lab_admin'}});await settle();
+ check(()=>assert.equal(requests.length,prev));
+ notify({origin:'null',source:fg.contentWindow,data:{lab:'stored-xss-v2',run:rg,executed:true,ops:sample.ops}});await guest;
+ check(()=>assert.equal(requests.filter(r=>r.method==='PATCH').at(-1).headers.Authorization,undefined));
+ check(()=>assert.equal(run("xssComparisons.get('1|guest|0').vulnerable.impact"),'Không'));
+ check(()=>assert.equal(run("xssComparisons.get('1|guest|0').vulnerable.requests"),'PATCH 401 / 401'));
+ check(()=>assert.equal(sandbox.results.at(-1).passed,true));
+ check(()=>assert.equal(get('xss-comparison').hidden,true));
+ // Pure local actions: strict evidence, zero data API requests, no hidden cookie fallback.
+ const localRow={id:2,method:'DOM',source:'DOM fixture',ops:[{action:'DOM',params:{text:'Demo'}}]};
+ const cookieRow={id:3,method:'COOKIE',source:'COOKIE fixture',ops:[{action:'COOKIE',params:{}}]};
+ const customRow={id:4,method:'CUSTOM',source:'CUSTOM fixture',ops:[{action:'DOM',params:{text:'Demo'}},{action:'COOKIE',params:{}},{method:'PATCH',params:{id:1,quantity:1}}]};
+ function select(row){run('xssSelect('+JSON.stringify(row)+')');}
+ async function runWithEvidence(row,mode,local,invalidFirst=false){
+   select(row);
+   const prior=requests.length;
+   const promise=run('runXss('+JSON.stringify(mode)+')');await settle();
+   const f=get('xss-frame'),u=new URL(f.src,'http://localhost');
+   const evidence={lab:'stored-xss-v2',run:u.searchParams.get('run'),executed:mode==='vulnerable',ops:mode==='vulnerable'?row.ops:null,local};
+   if(invalidFirst){
+     notify({origin:'null',source:f.contentWindow,data:{...evidence,local:[{index:0,action:'COOKIE',result:'readable'}]}});await settle();
+     check(()=>assert.equal(messages.size,1));
+   }
+   notify({origin:'null',source:f.contentWindow,data:evidence});await promise;
+   return requests.slice(prior);
+ }
+ get('xss-viewer').value='victim_demo';get('xss-httponly').checked=false;
+ let localCalls=await runWithEvidence(localRow,'vulnerable',[{index:0,action:'DOM',result:'changed',text:'Demo'}],true);
+ check(()=>assert.equal(localCalls.length,0));
+ check(()=>assert.equal(run("xssComparisons.get('2|victim_demo|0').vulnerable.cookie"),'Không yêu cầu'));
+ check(()=>assert.match(run("xssComparisons.get('2|victim_demo|0').vulnerable.dom"),/Có: Demo/));
+ localCalls=await runWithEvidence(localRow,'escaped',[]);
+ check(()=>assert.equal(localCalls.length,0));
+ check(()=>assert.equal(run("xssComparisons.get('2|victim_demo|0').escaped.dom"),'Không (đã escape)'));
+ check(()=>assert.equal(get('xss-comparison').hidden,false));
+ for(const [viewer,httpOnly,outcome] of [['guest',false,'absent'],['victim_demo',false,'readable'],['victim_demo',true,'blocked'],['lab_admin',false,'readable'],['lab_admin',true,'blocked']]){
+   get('xss-viewer').value=viewer;get('xss-httponly').checked=httpOnly;
+   localCalls=await runWithEvidence(cookieRow,'vulnerable',[{index:0,action:'COOKIE',result:outcome}]);
+   check(()=>assert.equal(localCalls.length,0));
+   check(()=>assert.equal(sandbox.results.at(-1).passed,true));
+ }
+ localCalls=await runWithEvidence(cookieRow,'escaped',[]);
+ check(()=>assert.equal(localCalls.length,0));
+ get('xss-viewer').value='lab_admin';get('xss-httponly').checked=false;
+ const mixed=await runWithEvidence(customRow,'vulnerable',[{index:0,action:'DOM',result:'changed',text:'Demo'},{index:1,action:'COOKIE',result:'readable'}]);
+ check(()=>assert.deepEqual(mixed.map(r=>r.method),['GET','PATCH','GET']));
+ check(()=>assert.equal(mixed[1].headers.Authorization,'Bearer xss-admin-demo'));
+ check(()=>assert.equal(sandbox.results.at(-1).passed,true));
+ const mixedEscaped=await runWithEvidence(customRow,'escaped',[]);
+ check(()=>assert.deepEqual(mixedEscaped.map(r=>r.method),['GET','GET']));
+ check(()=>assert.equal(sandbox.results.at(-1).passed,true));
+ check(()=>assert.equal(run("xssComparisons.get('4|lab_admin|0').escaped.cookie"),'Không đọc (đã escape)'));
+ check(()=>assert.equal(get('xss-comparison').hidden,false));
+ check(()=>assert.equal(run("xssExpectedForData('guest',{method:'DELETE',params:{id:999}},[])"),401));
+ check(()=>assert.equal(run("xssExpectedForData('victim_demo',{method:'DELETE',params:{id:999}},[])"),403));
+ check(()=>assert.equal(run("xssExpectedForData('lab_admin',{method:'DELETE',params:{id:999}},[])"),404));
+ check(()=>assert.equal(run("xssExpectedForData('lab_admin',{method:'POST',params:{}},Array(500).fill({}))"),409));
+ // Same identifier but a different stored source must not reuse the previous comparison.
+ select({...customRow,source:'Different source'});
+ check(()=>assert.equal(get('xss-comparison').hidden,true));
  console.log(`PASS: ${checks} independent security UI assertions (HTTP scope, reset/tab isolation, rate observations, snapshots, XSS source/origin and timeout).`);
 })().catch(e=>{console.error(e);process.exitCode=1});

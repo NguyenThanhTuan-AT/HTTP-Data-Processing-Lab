@@ -57,7 +57,7 @@ Chọn danh tính và gửi tuần tự 8 yêu cầu. Với bộ đếm mới, 5
 
 ### Stored XSS
 
-Chọn mẫu, chỉnh tham số và lưu payload. Chọn nội dung đã lưu, truy xuất bằng **Có escape** hoặc **Không escape**, sau đó đối chiếu dữ liệu ứng dụng và HTTP Inspector. Chi tiết: [Stored XSS](STORED_XSS.md).
+Chọn DOM để đổi nội dung trong iframe, COOKIE để kiểm tra cookie phiên giả lập, HTTP Method để gọi API dữ liệu hoặc CUSTOM để kết hợp tối đa 20 hành vi. Lưu payload, chọn cùng Victim và HttpOnly mô phỏng rồi chạy **Có escape** và **Không escape**. Chỉ hành vi yêu cầu mới chạy; DOM/COOKIE riêng không phát sinh request API dữ liệu. HTTP có status thật, backend kiểm tra quyền: Guest chỉ GET, User không DELETE, Admin đủ quyền. Xem SQLite trước/sau, đối chiếu và HTTP Inspector; cookie/HttpOnly không phải cookie thật. Chi tiết: [Stored XSS](STORED_XSS.md).
 
 ## Kết quả và nhật ký
 

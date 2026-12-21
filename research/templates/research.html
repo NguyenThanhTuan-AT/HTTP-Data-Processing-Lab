@@ -195,22 +195,27 @@
 </div>
 <div id="security-xss" role="tabpanel" aria-labelledby="tab-xss" data-security-panel="xss" hidden>
 <form id="xss-form">
-<div class="section-heading"><h2>Payload</h2><label class="xss-saved">Payload đã lưu<select id="xss-saved"><option value="">Chưa chọn</option></select></label></div>
-<div class="xss-methods" aria-label="Mẫu payload">
-<button type="button" data-xss-method="GET">GET</button><button type="button" data-xss-method="POST">POST</button><button type="button" data-xss-method="PUT">PUT</button><button type="button" data-xss-method="PATCH">PATCH</button><button type="button" data-xss-method="DELETE">DELETE</button><button type="button" data-xss-method="CUSTOM">CUSTOM</button>
+<div class="section-heading"><h2>Attacker — Payload</h2><label class="xss-saved">Payload đã lưu<select id="xss-saved"><option value="">Chưa chọn</option></select></label></div>
+<div class="xss-template-groups" aria-label="Mẫu payload">
+<div class="xss-methods"><span class="xss-group-label">Cục bộ</span><button type="button" data-xss-method="DOM">DOM</button><button type="button" data-xss-method="COOKIE">COOKIE</button></div>
+<div class="xss-methods"><span class="xss-group-label">HTTP</span><button type="button" data-xss-method="GET">GET</button><button type="button" data-xss-method="POST">POST</button><button type="button" data-xss-method="PUT">PUT</button><button type="button" data-xss-method="PATCH">PATCH</button><button type="button" data-xss-method="DELETE">DELETE</button></div>
+<div class="xss-methods"><span class="xss-group-label">Kết hợp</span><button type="button" data-xss-method="CUSTOM">CUSTOM</button></div>
 </div>
 <label>Script thử nghiệm<textarea id="xss-source" rows="7" maxlength="8000" spellcheck="false"></textarea></label>
 <p id="xss-method-note" class="hint"></p>
 <div class="section-heading"><span id="xss-save-status" role="status">Chọn mẫu, chỉnh tham số rồi lưu.</span><button class="primary">Lưu payload</button></div>
 </form>
-<div class="panel xss-run"><div class="section-heading"><h2>Truy xuất nội dung đã lưu</h2><span id="xss-selected">Chưa chọn payload</span></div>
-<div class="xss-session-bar"><label>Người xem trang (Victim)<select id="xss-viewer"><option value="victim_demo">victim_demo (Đã đăng nhập)</option><option value="lab_admin">lab_admin (Quản trị viên)</option><option value="guest">Khách vãng lai (Chưa đăng nhập)</option></select></label><label class="xss-httponly"><input id="xss-httponly" type="checkbox"><span>Bật cờ Cookie HttpOnly</span></label></div>
+<div class="panel xss-run"><div class="section-heading"><h2>Victim — Truy xuất nội dung đã lưu</h2><span id="xss-selected">Chưa chọn payload</span></div>
+<div class="xss-session-bar"><label>Người xem trang (Victim)<select id="xss-viewer"><option value="victim_demo">victim_demo (Đã đăng nhập)</option><option value="lab_admin">lab_admin (Quản trị viên)</option><option value="guest">Khách vãng lai (Chưa đăng nhập)</option></select></label><label class="xss-httponly"><input id="xss-httponly" type="checkbox"><span>HttpOnly (mô phỏng)</span></label></div>
+<p class="hint">Danh tính và cookie giả lập; chỉ COOKIE kiểm tra cookie. HTTP được backend kiểm tra quyền qua token thử nghiệm, không dùng phiên đăng nhập thật.</p>
+<p id="xss-policy" class="hint" role="status">User: GET, POST, PUT, PATCH; DELETE trả 403.</p>
 <div class="xss-actions"><button type="button" id="xss-unsafe" disabled>Không escape</button><button type="button" id="xss-safe" class="primary" disabled>Có escape</button><button type="button" id="xss-html" disabled>Xem HTML Response</button></div>
 <iframe id="xss-frame" sandbox="allow-scripts" title="Môi trường thực thi Stored XSS cô lập" hidden></iframe>
 <p id="xss-verdict" role="status">Chưa chạy thực nghiệm.</p></div>
 <div class="panel"><div class="section-heading"><h2>Dữ liệu ứng dụng <span id="xss-count" class="hint"></span></h2><details class="xss-data-menu"><summary aria-label="Quản lý dữ liệu">⋯</summary><button type="button" id="xss-refresh">Làm mới dữ liệu</button><button type="button" id="xss-reset">Khởi tạo lại dữ liệu mẫu</button></details></div>
 <div class="table-wrap xss-items"><table><thead><tr><th>ID</th><th>Tên</th><th>Số lượng</th></tr></thead><tbody id="xss-items"></tbody></table></div></div>
-<div id="xss-comparison" hidden><h2>Đối chiếu cùng payload</h2><div class="table-wrap"><table><thead><tr><th>Quan sát</th><th>Không escape</th><th>Có escape</th></tr></thead><tbody id="xss-comparison-rows"></tbody></table></div></div>
+<details id="xss-snapshot-details" hidden><summary>SQLite trước và sau lượt HTTP gần nhất</summary><div class="xss-snapshots"><div><h3>Trước</h3><pre id="xss-before">-</pre></div><div><h3>Sau</h3><pre id="xss-after">-</pre></div></div><p class="hint">Đọc quan sát bằng GET của Lab, không phải HTTP của payload.</p></details>
+<div id="xss-comparison" hidden><h2>Đối chiếu cùng payload</h2><p id="xss-comparison-context" class="hint"></p><div class="table-wrap"><table><thead><tr><th>Quan sát</th><th>Không escape</th><th>Có escape</th></tr></thead><tbody id="xss-comparison-rows"></tbody></table></div></div>
 <div id="results-xss" class="security-results table-wrap"></div>
 </div>
 <p id="security-error" class="feedback-error" role="status"></p>

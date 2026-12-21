@@ -182,24 +182,53 @@ def tn04():
         policy = response['headers'].get('Content-Security-Policy', '')
         rows[-1]['passed'] &= 'sandbox allow-scripts;' in policy and 'allow-same-origin' not in policy and "connect-src 'none'" in policy
         expected_html = escape(source).encode() if mode == 'escaped' else b'lab.demo("GET",{});'
-        rows[-1]['passed'] &= expected_html in response['raw'] and xss_snapshot() == before
+        rows[-1]['passed'] &= expected_html in response['raw'] and b'sessionid=' not in response['raw'] and xss_snapshot() == before
         rows[-1]['note'] = 'HTML/CSP and SQLite only; JS execution requires actual browser'
+    # Render all behavior categories and verify fixtures never write XSS/CRUD data.
+    for kind, source, expected_ops in (
+        ('DOM', '<script>lab.demo("DOM", {"text":"Demo"});</script>', [{'action':'DOM','params':{'text':'Demo'}}]),
+        ('COOKIE', '<script>lab.demo("COOKIE", {});</script>', [{'action':'COOKIE','params':{}}]),
+        ('CUSTOM', '<script>lab.sequence([{"action":"DOM","params":{"text":"Demo"}},{"action":"COOKIE","params":{}},{"method":"GET","params":{}}]);</script>',
+         [{'action':'DOM','params':{'text':'Demo'}},{'action':'COOKIE','params':{}},{'method':'GET','params':{}}]),
+    ):
+        saved = call('TN04', kind + ' save', 'POST', 'xss/payloads/', 201, {'source': source},
+                     check=lambda r: r['data']['ops'] == expected_ops)
+        for viewer, httponly in (('guest', 0), ('victim_demo', 0), ('victim_demo', 1), ('lab_admin', 0), ('lab_admin', 1)):
+            for mode in ('vulnerable', 'escaped'):
+                response = call('TN04', f'{kind} render {viewer} {httponly} {mode}', 'GET',
+                                f'xss/render/{saved["data"]["id"]}/?mode={mode}&run=verification_12345678&viewer={viewer}&httponly={httponly}', 200)
+                policy = response['headers'].get('Content-Security-Policy', '')
+                visible = kind in ('COOKIE', 'CUSTOM') and mode == 'vulnerable' and viewer != 'guest' and not httponly
+                rows[-1]['passed'] &= ('sandbox allow-scripts;' in policy and 'allow-same-origin' not in policy and "connect-src 'none'" in policy
+                                       and (b'sessionid=' in response['raw']) == visible and xss_snapshot() == before and db_snapshot() == crud_before)
+                rows[-1]['note'] = 'Render fixture, CSP, and DB isolation; not browser execution'
+    for bad in ('<script>lab.demo("COOKIE", {"url":"/bad"});</script>',
+                '<script>lab.sequence([{"method":"DOM","params":{"text":"Demo"}}]);</script>'):
+        call('TN04', 'Invalid local action', 'POST', 'xss/payloads/', 400, {'source': bad})
+        rows[-1]['passed'] &= xss_snapshot() == before
     call('TN04', 'V2 invalid source', 'POST', 'xss/payloads/', 400, {'source': 'not a Lab payload'})
     call('TN04', 'V2 data list', 'GET', 'xss/data/', 200)
-    first = call('TN04', 'V2 data POST first', 'POST', 'xss/data/', 201, {'name': 'Fixture A', 'quantity': 3})['data']['id']
-    second = call('TN04', 'V2 data POST second', 'POST', 'xss/data/', 201, {'name': 'Fixture B', 'quantity': 4})['data']['id']
+    admin = {'Authorization': 'Bearer xss-admin-demo'}
+    user = {'Authorization': 'Bearer xss-user-demo'}
+    call('TN04', 'Guest POST denied', 'POST', 'xss/data/', 401, {'name': 'Denied', 'quantity': 1})
+    rows[-1]['passed'] &= xss_snapshot() == before
+    call('TN04', 'User DELETE denied', 'DELETE', 'xss/data/?all=true', 403, headers=user)
+    rows[-1]['passed'] &= xss_snapshot() == before
+    call('TN04', 'Invalid XSS identity', 'GET', 'xss/data/', 401, headers={'Authorization': 'Bearer invalid'})
+    first = call('TN04', 'V2 data POST first', 'POST', 'xss/data/', 201, {'name': 'Fixture A', 'quantity': 3}, headers=user)['data']['id']
+    second = call('TN04', 'V2 data POST second', 'POST', 'xss/data/', 201, {'name': 'Fixture B', 'quantity': 4}, headers=admin)['data']['id']
     rows[-1]['passed'] &= first != second and len(xss_snapshot()) == len(before) + 2
     call('TN04', 'V2 data PUT', 'PUT', 'xss/data/', 200, {'id': first, 'name': 'Fixture changed', 'quantity': 7},
-         check=lambda r: r['data']['name'] == 'Fixture changed' and r['data']['quantity'] == 7)
+         headers=user, check=lambda r: r['data']['name'] == 'Fixture changed' and r['data']['quantity'] == 7)
     call('TN04', 'V2 data PATCH', 'PATCH', 'xss/data/', 200, {'id': first, 'quantity': 8},
-         check=lambda r: r['data']['name'] == 'Fixture changed' and r['data']['quantity'] == 8)
+         headers=user, check=lambda r: r['data']['name'] == 'Fixture changed' and r['data']['quantity'] == 8)
     call('TN04', 'V2 data GET id', 'GET', f'xss/data/?id={first}', 200, check=lambda r: r['data']['quantity'] == 8)
-    call('TN04', 'V2 data delete list', 'DELETE', f'xss/data/?ids={first},{second}', 200, check=lambda r: r['data']['deleted'] == 2)
+    call('TN04', 'V2 data delete list', 'DELETE', f'xss/data/?ids={first},{second}', 200, headers=admin, check=lambda r: r['data']['deleted'] == 2)
     rows[-1]['passed'] &= xss_snapshot() == before
-    call('TN04', 'V2 data delete all', 'DELETE', 'xss/data/?all=true', 200)
+    call('TN04', 'V2 data delete all', 'DELETE', 'xss/data/?all=true', 200, headers=admin)
     rows[-1]['passed'] &= not xss_snapshot()
     call('TN04', 'V2 data reset', 'POST', 'xss/data/reset/', 200, {'confirm': True},
-         check=lambda r: len(r['data']['items']) == 3)
+         headers=admin, check=lambda r: len(r['data']['items']) == 3)
     rows[-1]['passed'] &= len(xss_snapshot()) == 3 and db_snapshot() == crud_before
     call('TN04', 'V2 payload survives reset', 'GET', 'xss/payloads/', 200,
          check=lambda r: any(p['id'] == payload_id for p in r['data']['payloads']))

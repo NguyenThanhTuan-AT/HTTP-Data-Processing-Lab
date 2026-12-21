@@ -30,10 +30,10 @@ Các đường dẫn dưới đây tương đối so với `/api/research/`.
 | `xss/payloads/` | GET, POST | source (POST) | 200, 201, 400, 409 |
 | `xss/render/ID/` | GET | mode, run, viewer (tùy chọn), httponly (0\|1) | 200, 400, 404 |
 | `xss/data/` | GET | id tùy chọn | 200, 400, 404 |
-| `xss/data/` | POST | name, quantity | 201, 400, 409 |
-| `xss/data/` | PUT, PATCH | id, trường cần sửa | 200, 400, 404 |
-| `xss/data/` | DELETE | id, ids hoặc all=true | 200, 400, 404 |
-| `xss/data/reset/` | POST | confirm=true | 200, 400 |
+| `xss/data/` | POST | name, quantity | 201, 400, 401, 409 |
+| `xss/data/` | PUT, PATCH | id, trường cần sửa | 200, 400, 401, 404 |
+| `xss/data/` | DELETE | id, ids hoặc all=true | 200, 400, 401, 403, 404 |
+| `xss/data/reset/` | POST | confirm=true | 200, 400, 401, 403 |
 | `xss/store/` | POST | fixture=synthetic, message tùy chọn | 200, 201, 400 |
 | `xss/render/` | GET | mode | 200, 400, 404 |
 | `events/` | GET | export=csv tùy chọn | 200 |
@@ -48,6 +48,8 @@ Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content
 - PUT yêu cầu đủ các trường có thể cập nhật; PATCH chỉ cập nhật các trường được gửi.
 - DELETE CRUD mặc định trả `200 OK` kèm JSON có message và id thực; trả `204 No Content` (body rỗng 0 byte) khi truyền `?no_content=1` hoặc header `Prefer: return=minimal`. ID không tồn tại trả 404.
 - Đọc và tải nhật ký không tạo Event mới.
+
+- Stored XSS: `lab.demo` hoặc `lab.sequence` (tối đa 20 thao tác), phân loại cục bộ `action: DOM/COOKIE` và HTTP `method`. Chỉ HTTP đi qua bridge đến API dữ liệu. Cookie, HttpOnly và danh tính là giả lập. Xem [Stored XSS](STORED_XSS.md).
 
 ## HTTP Inspector
 

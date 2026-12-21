@@ -22,6 +22,14 @@ Số ngày là số nguyên dương, mỗi ngày tính 24 giờ từ thời đi�
 
 Các lệnh trên giữ nguyên Event, XssItem và payload. ID hiện có không bị đánh số lại.
 
+## Đặt lại Stored XSS
+
+```powershell
+python manage.py lab xss reset
+```
+
+Khôi phục Laptop (ID 1, số lượng 10), Bàn phím (ID 2, số lượng 20), Màn hình (ID 3, số lượng 15); xóa toàn bộ payload đã lưu (kể cả payload kiểu cũ). ID sản phẩm tiếp theo là 4 và ID payload tiếp theo là 1. Giữ nguyên Item của CRUD và Event. Khởi động lại server và tải lại trang để xóa kết quả cũ của phiên trình duyệt.
+
 Nhập `YES` để xác nhận. Thêm `--yes` vào cuối lệnh nếu cần chạy không hỏi lại.
 
 ```powershell

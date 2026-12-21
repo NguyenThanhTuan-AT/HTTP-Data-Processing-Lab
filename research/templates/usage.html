@@ -49,7 +49,8 @@
 </details>
 <details class="guide-card">
 <summary>6. Bảo mật HTTP — Stored XSS</summary>
-<ol><li>Chọn mẫu GET, POST, PUT, PATCH, DELETE hoặc CUSTOM; chỉnh tham số dữ liệu giả nếu muốn. CUSTOM kết hợp tối đa 20 thao tác theo cú pháp Lab.</li><li>Bấm Lưu payload. Server ghi source vào SQLite và trả 201. Lưu source chưa làm thay đổi bảng XssItem.</li><li>Chọn payload đã lưu. Ghi nhận dữ liệu hiện tại, bấm Có escape: source được xử lý thành văn bản, không kích hoạt thao tác dữ liệu.</li><li>Bấm Không escape với cùng payload. Kiểm tra dữ liệu giả và kết quả HTTP thực tế: GET đọc, POST tạo, PUT/PATCH sửa, DELETE xóa.</li><li>Xem bảng đối chiếu; dùng Xem HTML Response để phân biệt HTML trả về với kết quả thực thi. Inspector hiển thị HTML dưới dạng văn bản, không chạy HTML đó.</li></ol>
+<ol><li>Chọn DOM, COOKIE (cục bộ), GET/POST/PUT/PATCH/DELETE (HTTP) hoặc CUSTOM (kết hợp). CUSTOM tối đa 20 thao tác, action/params cho cục bộ và method/params cho HTTP.</li><li>Bấm Lưu payload. Server lưu source vào SQLite (201), chưa thực hiện hành vi.</li><li>Chọn cùng payload đã lưu, Victim và HttpOnly mô phỏng. Bấm Có escape: source hiển thị dạng văn bản, không chạy hành vi payload.</li><li>Bấm Không escape. DOM chỉ đổi textContent trong iframe; COOKIE chỉ kiểm tra cookie phiên giả lập; HTTP mới gửi API dữ liệu qua bridge. Guest ghi bị 401, User DELETE bị 403, Admin đủ quyền. Khi HttpOnly bật, COOKIE không đọc được giá trị phiên giả lập nhưng không ngăn HTTP hợp lệ.</li><li>Xem đối chiếu script/DOM/cookie/HTTP status/quyền/SQLite. GET quan sát trước/sau chỉ dùng với payload có HTTP và không tính là HTTP của payload. DOM/COOKIE riêng không gọi API dữ liệu. Dùng Xem HTML Response để đọc HTML dạng văn bản.</li></ol>
+<p><strong>Thật:</strong> thực thi JavaScript giới hạn, thay đổi DOM, HTTP từ bridge và SQLite. <strong>Mô phỏng:</strong> cookie, HttpOnly và danh tính; không đọc hoặc gửi cookie thật.</p>
 <p>Hai chế độ đọc cùng source từ SQLite. Có escape không hoàn tác ảnh hưởng đã lưu của Không escape. XssItem tách biệt với Item của CRUD chính. POST cộng dồn tối đa 500 bản ghi; tối đa 200 payload đã lưu. Lab cô lập thực nghiệm và không chạy JavaScript tùy ý.</p>
 <p>Để trở về ba bản ghi mẫu, mở menu <strong>⋯</strong> ở Dữ liệu ứng dụng, chọn Khởi tạo lại dữ liệu mẫu rồi xác nhận. Payload đã lưu, Item và log cũ được giữ lại.</p>
 </details>
@@ -74,6 +75,9 @@ python manage.py lab crud id
 python manage.py lab crud reset</code></pre>
 <ul><li><code>crud clear</code>: xóa mọi Item, giữ nguyên bộ đếm ID.</li><li><code>crud id</code>: đặt ID tiếp theo về 1, chỉ cho phép khi bảng Item đã trống.</li><li><code>crud reset</code>: xóa mọi Item và đặt lại ID trong một lệnh.</li></ul>
 <p class="guide-warning">Các lệnh CRUD chỉ tác động bảng Item; không xóa Event, dữ liệu Stored XSS hay payload. Không đặt lại ID khi còn bản ghi vì có thể gây nhầm tham chiếu.</p>
+<h3>Đặt lại Stored XSS</h3>
+<pre><code>python manage.py lab xss reset</code></pre>
+<p>Khôi phục ba bản ghi Laptop (ID 1, số lượng 10), Bàn phím (ID 2, số lượng 20), Màn hình (ID 3, số lượng 15); xóa toàn bộ payload đã lưu, kể cả payload kiểu cũ. ID bản ghi mới từ 4, ID payload từ 1. Không xóa dữ liệu CRUD hay nhật ký HTTP. Nhập YES để xác nhận hoặc thêm <code>--yes</code>. Khởi động lại server và tải lại trang để xóa kết quả cũ trong phiên trình duyệt.</p>
 <h3>Đặt lại toàn bộ database (bắt đầu lại Lab)</h3>
 <p class="guide-warning">Toàn bộ Item, payload, XssItem và Event sẽ không còn trong database đang dùng. File cũ được đổi tên làm bản sao lưu, không xóa vĩnh viễn. Chỉ thực hiện khi server đã dừng, không có tiến trình giữ SQLite; nếu còn file -wal/-shm/-journal, không đổi tên riêng file chính.</p>
 <pre><code>$backup = '.\research-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.sqlite3'

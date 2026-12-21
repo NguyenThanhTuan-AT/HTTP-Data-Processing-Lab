@@ -77,12 +77,44 @@ class MaintenanceTests(TestCase):
         self.assertEqual(Item.objects.create(name='new', quantity=1).pk, 1)
         self.assert_xss_preserved()
 
+    def test_xss_reset_restores_seed_clears_payloads_and_resets_ids(self):
+        event = self.event(timedelta())
+        XssItem.objects.all().delete()
+        XssItem.objects.create(id=99, name='Modified', quantity=1)
+        XssPayload.objects.create(id=99, method='POST', source='another fixture')
+        StoredDemo.objects.create(id=99, payload='legacy')
+        output = self.command('xss', 'reset')
+        self.assertIn('0 payload', output)
+        self.assertEqual(list(XssItem.objects.order_by('pk').values_list('id', 'name', 'quantity')),
+                         [(1, 'Laptop', 10), (2, 'Bàn phím', 20), (3, 'Màn hình', 15)])
+        self.assertFalse(XssPayload.objects.exists())
+        self.assertFalse(StoredDemo.objects.exists())
+        self.assertEqual(XssItem.objects.create(name='New', quantity=1).pk, 4)
+        self.assertEqual(XssPayload.objects.create(method='GET', source='fixture').pk, 1)
+        self.assertEqual(StoredDemo.objects.create(payload='fixture').pk, 1)
+        self.assertTrue(Item.objects.filter(pk=self.item.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=event.pk).exists())
+        self.command('xss', 'reset')
+        self.assertEqual(XssItem.objects.count(), 3)
+        self.assertFalse(XssPayload.objects.exists())
+        self.assertFalse(StoredDemo.objects.exists())
+
+    def test_xss_reset_rolls_back_on_seed_failure(self):
+        event = self.event(timedelta())
+        with patch('research.management.commands.lab.XssItem.objects.bulk_create', side_effect=RuntimeError('seed failed')):
+            with self.assertRaises(RuntimeError):
+                self.command('xss', 'reset')
+        self.assert_xss_preserved()
+        self.assertTrue(Item.objects.filter(pk=self.item.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=event.pk).exists())
+
     def test_cancellation_and_invalid_arguments_do_not_delete(self):
         self.event(timedelta(days=10))
         with patch('builtins.input', return_value='NO'):
             self.command('logs', 'all', yes=False)
             self.command('crud', 'reset', yes=False)
-        for args in [('logs', '0'), ('logs', '-1'), ('logs', 'bad'), ('crud', 'bad')]:
+            self.command('xss', 'reset', yes=False)
+        for args in [('logs', '0'), ('logs', '-1'), ('logs', 'bad'), ('crud', 'bad'), ('xss', 'bad')]:
             with self.subTest(args=args), self.assertRaises(CommandError):
                 self.command(*args)
         self.assertEqual(Event.objects.count(), 1)

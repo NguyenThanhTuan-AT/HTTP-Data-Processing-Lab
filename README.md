@@ -9,7 +9,9 @@ Hệ thống thực nghiệm xử lý dữ liệu và bảo mật giao thức HT
 | Xử lý dữ liệu | GET, POST, PUT, PATCH, DELETE; tìm kiếm và lọc dữ liệu |
 | Kiểm tra JSON | Phân tích cú pháp, kiểm tra kiểu và trường dữ liệu |
 | Định dạng và nén | So sánh JSON, CSV và GZip |
-| Bảo mật HTTP | Xác thực và phân quyền, giới hạn yêu cầu, Stored XSS |
+| Bảo mật HTTP | Xác thực và phân quyền, giới hạn yêu cầu, Stored XSS — DOM, COOKIE (mô phỏng), HTTP và CUSTOM |
+
+Stored XSS tách thực thi script, DOM, cookie phiên giả lập và HTTP qua bridge; chỉ hành vi được yêu cầu mới chạy. Quyền API và thay đổi SQLite là thật trong phạm vi dữ liệu thử nghiệm, không dùng tài khoản hoặc cookie thật.
 
 HTTP Inspector hiển thị request, response, mã trạng thái, thời gian xử lý và kích thước dữ liệu. Người dùng có thể điều chỉnh chiều rộng vùng thao tác và Inspector, xem JSON nguyên văn hoặc định dạng, xuất kết quả thực nghiệm và nhật ký HTTP dưới dạng CSV.
 
@@ -49,6 +51,7 @@ python manage.py lab logs all
 python manage.py lab logs 7
 python manage.py lab crud clear
 python manage.py lab crud reset
+python manage.py lab xss reset
 ```
 
 Thêm `--yes` khi cần chạy không hỏi lại. Xem [hướng dẫn quản trị](docs/MAINTENANCE.md) để biết phạm vi và cách sao lưu dữ liệu.

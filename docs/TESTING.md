@@ -16,7 +16,7 @@ node scripts/test_research_ui.cjs
 node scripts/test_security_ui.cjs
 ```
 
-Bộ test kiểm tra API, SQLite, validation, đo byte, phạm vi request, logic Inspector, bảo mật và lệnh bảo trì. Test Django dùng database kiểm thử; JavaScript dùng môi trường DOM/fetch mô phỏng.
+Bộ test kiểm tra API, SQLite, validation, đo byte, phạm vi request, logic Inspector, bảo mật và lệnh bảo trì. Test Django dùng database kiểm thử; JavaScript dùng môi trường DOM/fetch mô phỏng. Test Django bổ sung thực thi script HTML thật do backend sinh ra với DOM tối giản qua Node.js (không thay thế trình duyệt/CSP).
 
 ## Thực nghiệm HTTP cô lập
 
@@ -42,7 +42,7 @@ Mở http://127.0.0.1:8016/ khi server cô lập đang chạy:
 - Gửi các mẫu JSON đúng/sai.
 - Đo bốn tổ hợp định dạng và nén.
 - Chạy các ca xác thực và giới hạn yêu cầu.
-- Lưu payload Stored XSS và đối chiếu hai chế độ truy xuất.
+- DOM: đổi text chỉ ở chế độ không escape, cookie không yêu cầu, không gọi API dữ liệu. COOKIE: Guest không có phiên; User/Admin bật/tắt HttpOnly; không gọi API dữ liệu. HTTP: không kiểm tra cookie, đối chiếu status và SQLite trước/sau. CUSTOM: kết hợp các loại hành vi. Kiểm tra Guest ghi 401, User DELETE 403, Admin DELETE 200; yêu cầu bị từ chối không thay đổi dữ liệu.
 - Kiểm tra thanh kéo Inspector và chức năng xuất CSV.
 
 Các phép kiểm thử HTTP và JavaScript mô phỏng không thay thế việc quan sát script thực thi trên trình duyệt. Dừng server cô lập bằng Ctrl+C sau khi kiểm thử.

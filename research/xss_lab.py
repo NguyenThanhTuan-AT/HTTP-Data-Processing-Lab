@@ -3,16 +3,22 @@ import json
 import re
 from html import escape
 from secrets import token_urlsafe
+from types import SimpleNamespace
 
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from rest_framework.parsers import JSONParser
+from rest_framework.authentication import BaseAuthentication
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import XssItem, XssPayload
 
 METHODS = ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
+LOCAL_ACTIONS = ('DOM', 'COOKIE')
+DOM_ORIGINAL = 'Nội dung bình luận gốc'
 SEED = [('Laptop', 10), ('Bàn phím', 20), ('Màn hình', 15)]
 MAX_ITEMS = 500
 MAX_PAYLOADS = 200
@@ -53,27 +59,55 @@ def validate_operation(method, p):
         raise ValueError(f'Tham số {method} không hợp lệ.')
 
 
+def validate_payload_operation(op):
+    if not isinstance(op, dict):
+        raise ValueError('Mỗi thao tác phải là một object.')
+    if set(op) == {'method', 'params'}:
+        validate_operation(op['method'], op['params'])
+        return
+    if set(op) != {'action', 'params'} or op['action'] not in LOCAL_ACTIONS:
+        raise ValueError('Dùng method/params cho HTTP hoặc action/params cho DOM, COOKIE.')
+    action, params = op['action'], op['params']
+    if not isinstance(params, dict):
+        raise ValueError('params phải là object.')
+    if action == 'DOM':
+        if set(params) != {'text'} or not isinstance(params['text'], str) or not 1 <= len(params['text']) <= 200:
+            raise ValueError('DOM cần text từ 1 đến 200 ký tự.')
+        if any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF for ch in params['text']):
+            raise ValueError('DOM text không hợp lệ.')
+    elif params:
+        raise ValueError('COOKIE chỉ nhận params rỗng; không có địa chỉ nhận hoặc tên cookie tùy chọn.')
+
+
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('JSON không được lặp khóa.')
+        result[key] = value
+    return result
+
+
 def parse_payload(source):
     if not isinstance(source, str) or len(source) > MAX_SOURCE or len(source.encode('utf-8', errors='replace')) > MAX_SOURCE:
         raise ValueError('Payload phải là văn bản tối đa 8000 byte.')
     # Only this grammar is accepted; no eval, free-form JavaScript, or arbitrary HTML.
-    match = re.fullmatch(r'\s*<script>\s*lab\.demo\("(GET|POST|PUT|PATCH|DELETE)",\s*(\{[\s\S]*\})\);\s*</script>\s*', source)
+    match = re.fullmatch(r'\s*<script>\s*lab\.demo\("(GET|POST|PUT|PATCH|DELETE|DOM|COOKIE)",\s*(\{[\s\S]*\})\);\s*</script>\s*', source)
     try:
         if match:
             method = match[1]
-            ops = [{'method': method, 'params': json.loads(match[2])}]
+            ops = [{'action' if method in LOCAL_ACTIONS else 'method': method,
+                    'params': json.loads(match[2], object_pairs_hook=unique_json_object)}]
         else:
             match = re.fullmatch(r'\s*<script>\s*lab\.sequence\((\[[\s\S]*\])\);\s*</script>\s*', source)
             if not match:
                 raise ValueError('Chỉ hỗ trợ lab.demo hoặc lab.sequence.')
             method = 'CUSTOM'
-            ops = json.loads(match[1])
+            ops = json.loads(match[1], object_pairs_hook=unique_json_object)
         if not isinstance(ops, list) or not 1 <= len(ops) <= 20:
             raise ValueError('CUSTOM hỗ trợ 1–20 thao tác.')
         for op in ops:
-            if not isinstance(op, dict) or set(op) != {'method', 'params'}:
-                raise ValueError('Mỗi thao tác cần method và params.')
-            validate_operation(op['method'], op['params'])
+            validate_payload_operation(op)
         # A source with invalid Unicode cannot be stored in SQLite.
         source.encode('utf-8')
     except (TypeError, RecursionError, UnicodeError, json.JSONDecodeError) as exc:
@@ -126,6 +160,43 @@ VIEWER_PROFILES = {
     },
 }
 
+# Public, synthetic credentials restricted to the XSS data API. Not account sessions.
+XSS_IDENTITIES = {'Bearer xss-user-demo': 'victim_demo', 'Bearer xss-admin-demo': 'lab_admin'}
+XSS_PERMISSIONS = {
+    'guest': {'GET', 'HEAD', 'OPTIONS'},
+    'victim_demo': {'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH'},
+    'lab_admin': {'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH', 'DELETE'},
+}
+
+
+class XssDemoAuthentication(BaseAuthentication):
+    def authenticate(self, request):
+        header = request.headers.get('Authorization', '').strip()
+        if not header:
+            return None
+        viewer = XSS_IDENTITIES.get(header)
+        if not viewer:
+            raise AuthenticationFailed('Invalid XSS demo identity.')
+        return SimpleNamespace(name=viewer, is_authenticated=True), None
+
+    def authenticate_header(self, request):
+        return 'Bearer realm="synthetic-xss-lab"'
+
+
+class XssDemoPermission(BasePermission):
+    message = 'This XSS demo identity is not allowed to perform this method.'
+
+    def has_permission(self, request, view):
+        viewer = getattr(request.user, 'name', 'guest')
+        return request.method in XSS_PERMISSIONS.get(viewer, set())
+
+
+class XssResetPermission(BasePermission):
+    message = 'Admin demo identity required to reset XSS data.'
+
+    def has_permission(self, request, view):
+        return getattr(request.user, 'name', 'guest') == 'lab_admin'
+
 
 def render_payload(request, pk):
     if request.method != 'GET':
@@ -154,7 +225,12 @@ def render_payload(request, pk):
     # JSON escapes HTML-sensitive characters even inside a string value.
     def js_literal(value):
         return json.dumps(value, ensure_ascii=True).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
-    simulated_cookie = '' if (httponly or not profile['cookie']) else profile['cookie']
+    cookie_requested = mode == 'vulnerable' and any(op.get('action') == 'COOKIE' for op in ops)
+    # Only supply the synthetic cookie fixture if the stored action explicitly requests it.
+    cookie_context = None
+    if cookie_requested:
+        cookie_context = {'hasSession': bool(profile['cookie']), 'httpOnly': httponly,
+                          'value': profile['cookie'] if profile['cookie'] and not httponly else ''}
     style = (
         f'<style nonce="{nonce}">'
         '*{box-sizing:border-box}body{margin:0;padding:10px 12px;font:13px/1.45 "Segoe UI",Arial,sans-serif;background:#f8fafc;color:#1e293b}'
@@ -172,11 +248,13 @@ def render_payload(request, pk):
         '.banner-safe{background:#ecfdf5;border:1px solid #10b981;color:#065f46}'
         '.banner-vuln{background:#fef2f2;border:1px solid #ef4444;color:#7f1d1d}'
         '.banner-vuln code{background:#fee2e2;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}'
-        '.cookie-blocked{color:#0f766e;font-weight:600}'
+        '.dom-target{padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin:8px 0;background:#fff;overflow-wrap:anywhere}'
+        '.dom-changed{border-color:#f59e0b;background:#fef3c7;color:#92400e}'
+        '.local-report{font-size:12px;overflow-wrap:anywhere}'
         '</style>'
     )
     mode_badge = '<span class="pill pill-bad">Không escape (Lỗ hổng)</span>' if mode == 'vulnerable' else '<span class="pill pill-ok">Có escape (An toàn)</span>'
-    http_badge = '<span class="pill pill-ok">HttpOnly: BẬT</span>' if httponly else '<span class="pill pill-warn">HttpOnly: TẮT</span>'
+    http_badge = '<span class="pill pill-ok">HttpOnly: BẬT (mô phỏng)</span>' if httponly else '<span class="pill pill-warn">HttpOnly: TẮT (mô phỏng)</span>'
     header_html = (
         '<div class="bar">'
         f'<span><strong>Người xem (Victim):</strong> {escape(profile["label"])}</span>'
@@ -186,19 +264,20 @@ def render_payload(request, pk):
     bootstrap = (
         f'<script nonce="{nonce}">'
         'let operations=null;'
-        f'const simulatedCookie={js_literal(simulated_cookie)};'
-        f'const hasSession={js_literal(bool(profile["cookie"]))};'
+        f'const cookieContext={js_literal(cookie_context)};'
         f'const httpOnlyOn={js_literal(httponly)};'
         f'const viewerName={js_literal(viewer)};'
-        'const lab=Object.freeze({demo(method,params){operations=[{method,params}]},sequence(value){operations=value}});'
+        'const lab=Object.freeze({demo(kind,params){operations=[["DOM","COOKIE"].includes(kind)?{action:kind,params}:{method:kind,params}]},sequence(value){operations=value}});'
         '</script>'
     )
+    target_html = '<div id="dom-target" class="dom-target">' + escape(DOM_ORIGINAL) + '</div>'
     if mode == 'vulnerable':
         call = f'lab.sequence({js_literal(ops)});' if method == 'CUSTOM' else f'lab.demo({js_literal(method)},{js_literal(ops[0]["params"])});'
         comment_body = (
             '<div class="comment">'
             '<p class="author"><strong>attacker_demo</strong> đã đăng bình luận chứa payload (không qua Output Encoding):</p>'
-            f'<div id="xss-visual" class="banner banner-vuln">Đang thực thi script...</div>'
+            + target_html +
+            '<div id="xss-visual" class="banner banner-vuln">Đang thực thi script...</div>'
             f'<script nonce="{nonce}">{call}</script>'
             '</div>'
         )
@@ -206,35 +285,32 @@ def render_payload(request, pk):
         comment_body = (
             '<div class="comment">'
             '<p class="author"><strong>attacker_demo</strong> đã đăng bình luận (đã áp dụng Output Encoding):</p>'
+            + target_html +
             '<pre>' + escape(stored.source) + '</pre>'
-            '<div class="banner banner-safe">✓ Chuỗi &lt;script&gt; được hiển thị dưới dạng văn bản thuần. Không thực thi mã và không lộ cookie phiên.</div>'
+            '<div class="banner banner-safe">Chuỗi &lt;script&gt; được hiển thị dưới dạng văn bản. Không thực hiện hành vi của payload.</div>'
             '</div>'
         )
     report = (
         f'<script nonce="{nonce}">'
-        'let cookieLeak="Không";'
+        'const local=[];'
         'if(operations!==null){'
-        '  const box=document.getElementById("xss-visual");'
-        '  if(!hasSession){cookieLeak="Không có cookie (khách chưa đăng nhập)";}'
-        '  else if(httpOnlyOn){cookieLeak="Bị chặn bởi cờ HttpOnly";}'
-        '  else{cookieLeak="Lộ "+simulatedCookie;}'
-        '  if(box){'
-        '    box.textContent="";'
-        '    const title=document.createElement("div");'
-        '    const strong=document.createElement("strong");'
-        '    strong.textContent="⚠ STORED XSS ĐÃ THỰC THI trong ngữ cảnh của "+viewerName+" ("+operations.length+" thao tác API)";'
-        '    title.appendChild(strong);'
-        '    const line=document.createElement("div");'
-        '    line.textContent="Đọc document.cookie (mô phỏng): ";'
-        '    const val=document.createElement("code");'
-        '    if(httpOnlyOn&&hasSession)val.className="cookie-blocked";'
-        '    val.textContent=hasSession?(httpOnlyOn?"[Bị chặn bởi HttpOnly — JS không đọc được sessionid]":simulatedCookie):"(trống — chưa đăng nhập)";'
-        '    line.appendChild(val);'
-        '    box.appendChild(title);'
-        '    box.appendChild(line);'
-        '  }'
+        '  const box=document.getElementById("xss-visual"), target=document.getElementById("dom-target");'
+        '  box.textContent="Script đã thực thi. Hành vi cục bộ trong iframe; HTTP do Lab xử lý riêng.";'
+        '  function line(text){const el=document.createElement("div");el.className="local-report";el.textContent=text;box.appendChild(el);}'
+        '  operations.forEach((op,index)=>{'
+        '    if(op.action==="DOM"){'
+        '      const before=target.textContent;target.textContent=op.params.text;'
+        '      const text=target.textContent,result=before!==text?"changed":"unchanged";'
+        '      if(result==="changed")target.classList.add("dom-changed");'
+        '      local.push({index,action:"DOM",result,text});line("DOM: "+(result==="changed"?"Đã thay đổi":"Không đổi")+" — "+text);'
+        '    }else if(op.action==="COOKIE"){'
+        '      const result=!cookieContext.hasSession?"absent":cookieContext.httpOnly?"blocked":"readable";'
+        '      local.push({index,action:"COOKIE",result});'
+        '      line("Cookie phiên giả lập: "+(result==="readable"?cookieContext.value:result==="blocked"?"Bị chặn bởi HttpOnly mô phỏng":"Không có (Guest)"));'
+        '    }else{line("HTTP "+op.method+": chờ bridge của Lab.");}'
+        '  });'
         '}'
-        f'parent.postMessage({{lab:"stored-xss-v2",run:{js_literal(run)},executed:operations!==null,ops:operations,viewer:viewerName,httponly:httpOnlyOn,cookieLeak}},"*")'
+        f'parent.postMessage({{lab:"stored-xss-v2",run:{js_literal(run)},executed:operations!==null,ops:operations,viewer:viewerName,httponly:httpOnlyOn,local}},"*")'
         '</script>'
     )
     html_doc = '<!doctype html><meta charset="utf-8">' + style + '<body>' + header_html + bootstrap + comment_body + report
@@ -250,6 +326,8 @@ def render_payload(request, pk):
 
 class XssData(APIView):
     parser_classes = [JSONParser]
+    authentication_classes = [XssDemoAuthentication]
+    permission_classes = [XssDemoPermission]
 
     def get(self, request):
         if not request.query_params:
@@ -317,6 +395,8 @@ class XssData(APIView):
 
 class ResetXssData(APIView):
     parser_classes = [JSONParser]
+    authentication_classes = [XssDemoAuthentication]
+    permission_classes = [XssResetPermission]
 
     @transaction.atomic
     def post(self, request):
