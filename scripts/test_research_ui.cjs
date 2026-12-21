@@ -200,6 +200,39 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   assert.equal(inspRoot.dataset.inspector, 'visible'); assert.equal(inspStore.get('http-inspector-hidden'), '0'); assertions++;
   // Prefer header is accepted by client-side header validator.
   assert.equal(run('validateHeaders({"Prefer":"return=minimal"}).Prefer'), 'return=minimal'); assertions++;
+  // Raw HTTP wire-format toggle formats Request and Response headers with HTTP/1.1 start-lines.
+  status = 200; body = '{"items":[]}'; type = 'application/json';
+  await send('/api/research/items/');
+  el('raw-http-toggle').checked = true;
+  run('renderRequestView(); renderResponseBody();');
+  assert(el('request-view').textContent.includes('HTTP/1.1'));
+  assert(el('response-headers').textContent.startsWith('HTTP/1.1 200 OK'));
+  el('raw-http-toggle').checked = false;
+  run('renderRequestView(); renderResponseBody();'); assertions++;
+  // Floating resizable HTTP Inspector window: toggle open/close, maximize and corner drag resize.
+  run(source.slice(source.indexOf('function initFloatingInspector('), source.lastIndexOf('initFloatingInspector(')));
+  const initFloating = run('initFloatingInspector');
+  const winStore = new Map(), winProps = new Map(), winClasses = new Set();
+  const winStorage = {getItem:k=>winStore.get(k), setItem:(k,v)=>winStore.set(k,v)};
+  const winHost = {hidden:true, dataset:{}, style:{setProperty:(k,v)=>winProps.set(k,v)},
+    classList:{add:c=>winClasses.add(c), remove:c=>winClasses.delete(c)},
+    getBoundingClientRect:()=>({width:parseFloat(winProps.get('--insp-w'))||560, height:parseFloat(winProps.get('--insp-h'))||600}),
+    handlers:{}, addEventListener(t,fn){this.handlers[t]=fn;}};
+  const mkBtn = () => ({attrs:{}, handlers:{}, setAttribute(k,v){this.attrs[k]=v;}, addEventListener(t,fn){this.handlers[t]=fn;}, cloneNode(){return mkBtn();}, replaceWith(){}});
+  const fabBtn = mkBtn(), closeBtn = mkBtn(), maxBtn = mkBtn(), nwHandle = mkBtn();
+  initFloating(winHost, fabBtn, null, closeBtn, maxBtn, {nw: nwHandle}, winStorage);
+  assert.equal(winHost.hidden, true); assert.equal(fabBtn.attrs['aria-expanded'], 'false'); assertions++;
+  fabBtn.handlers.click();
+  assert.equal(winHost.hidden, false); assert.equal(winStore.get('http-inspector-open'), '1'); assertions++;
+  maxBtn.handlers.click();
+  assert.equal(winHost.dataset.maximized, 'true'); assertions++;
+  nwHandle.handlers.pointerdown({button:0, pointerId:1, clientX:500, clientY:500, preventDefault(){}});
+  nwHandle.handlers.pointermove({pointerId:1, clientX:420, clientY:450});
+  nwHandle.handlers.pointerup({type:'pointerup', pointerId:1, clientX:420, clientY:450});
+  assert.equal(winProps.get('--insp-w'), '640px'); assert.equal(winProps.get('--insp-h'), '650px');
+  assert.equal(winStore.get('http-inspector-w'), '640'); assertions++;
+  closeBtn.handlers.click();
+  assert.equal(winHost.hidden, true); assert.equal(winStore.get('http-inspector-open'), '0'); assertions++;
   // Exercise active state switching between experiment buttons and anchor links (#usage / #journal).
   const navItems = [
     {tagName:'BUTTON', selector:'button[data-page="tn04"]', active:true, attrs:{}, matches(s){return s===this.selector;}, classList:{toggle(c,v){if(c==='active')navItems[0].active=v;}}, setAttribute(k,v){this.attrs[k]=v;}, removeAttribute(k){delete this.attrs[k];}},

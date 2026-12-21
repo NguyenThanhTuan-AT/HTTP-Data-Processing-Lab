@@ -36,12 +36,17 @@ class SharedInspectorLayoutTests(TestCase):
         parser = WorkspaceParser()
         parser.feed(response.content.decode('utf-8'))
         self.assertTrue(all(count == 1 for count in parser.ids.values()))
-        for identifier in ('workbench', 'tn02', 'tn03', 'tn04', 'xss-lab', 'workspace-divider', 'inspector-host'):
+        for identifier in ('workbench', 'tn02', 'tn03', 'tn04', 'xss-lab', 'inspector-host'):
             self.assertIn('lab-workspace', parser.parents[identifier])
-        self.assertContains(response, 'id="workspace-divider" role="separator"')
+        self.assertContains(response, 'id="inspector-fab"')
+        self.assertContains(response, 'id="inspector-resize-nw"')
+        self.assertContains(response, 'id="raw-http-toggle"')
+        self.assertContains(response, 'id="xss-divider" class="xss-divider" role="separator"')
         self.assertContains(response, 'aria-orientation="vertical"')
+        self.assertContains(response, 'id="crud-items-panel"')
+        self.assertContains(response, 'id="gzip-req-section"')
         for identifier in ('metrics', 'request-view', 'response-headers', 'response-body',
-                           'pretty-json', 'response-note', 'response-body-title'):
+                           'pretty-json', 'raw-http-toggle', 'response-note', 'response-body-title'):
             self.assertEqual(parser.ids[identifier], 1)
             self.assertIn('http-inspector', parser.parents[identifier])
         self.assertNotIn('lab-workspace', parser.parents['overview'])

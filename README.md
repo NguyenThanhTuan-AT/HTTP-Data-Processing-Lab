@@ -42,6 +42,18 @@ manage.py         Lệnh quản lý Django
 requirements.txt  Thư viện Python
 ```
 
+## Chạy kịch bản thực nghiệm Python tự động
+
+Dự án cung cấp bộ kịch bản Python chuẩn (chỉ dùng thư viện chuẩn `urllib`, `gzip`, `csv`, `sqlite3`) để tái lập và kiểm chứng toàn bộ 4 nhóm thực nghiệm trên cơ sở dữ liệu cô lập:
+
+```powershell
+# Terminal 1: Khởi chạy server với DB cô lập trong .verification/
+.\.venv\Scripts\python.exe scripts/run_isolated_lab.py --port 8133
+
+# Terminal 2: Chạy kịch bản tự động (thay tên file isolated-*.sqlite3 do Terminal 1 in ra)
+.\.venv\Scripts\python.exe scripts/run_experiments.py --port 8133 --isolated-db .verification\isolated-<ten-file>.sqlite3
+```
+
 ## Quản trị dữ liệu
 
 Dừng server trước khi bảo trì. Các lệnh dưới đây yêu cầu nhập `YES` để xác nhận.

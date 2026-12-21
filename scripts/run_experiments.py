@@ -1,6 +1,7 @@
 # Công cụ thực nghiệm
 """Four bounded experiment groups over real localhost HTTP; standard library only."""
 import argparse
+import base64
 import csv
 import gzip
 import hashlib
@@ -47,7 +48,7 @@ rows = []
 def call(group, case, method, path, expected, body=None, headers=None, check=None):
     hdr = {'Content-Type': 'application/json', 'X-Lab-Request': 'research', 'Accept-Encoding': 'identity'}
     hdr.update(headers or {})
-    payload = body.encode() if isinstance(body, str) else (json.dumps(body).encode() if body is not None else None)
+    payload = body if isinstance(body, bytes) else (body.encode() if isinstance(body, str) else (json.dumps(body).encode() if body is not None else None))
     start = time.perf_counter()
     try:
         response = opener.open(Request(base + path, data=payload, headers=hdr, method=method), timeout=10)
@@ -92,6 +93,11 @@ def tn01():
         call('TN01', 'GET query', 'GET', 'items/?q=TN01&min_quantity=7', 200, check=lambda r: any(i['id'] == item_id for i in r['data']['items']))
         call('TN01', 'DELETE', 'DELETE', path, 200, check=lambda r: r['data'] == {'message': 'Đã xóa bản ghi thành công.', 'id': item_id})
         call('TN01', 'GET deleted', 'GET', path, 404)
+        created_204 = call('TN01', 'POST for 204', 'POST', 'items/', 201, {'name': 'TN01 204', 'quantity': 1})
+        id_204 = created_204['data']['id']
+        call('TN01', 'DELETE 204 Prefer', 'DELETE', f'items/{id_204}/', 204, headers={'Prefer': 'return=minimal'},
+             check=lambda r: r['raw'] == b'')
+        call('TN01', 'GET deleted 204', 'GET', f'items/{id_204}/', 404)
     finally:
         if any(i[0] == item_id for i in db_snapshot()):
             call('TN01', 'cleanup', 'DELETE', path, 200)
@@ -133,11 +139,32 @@ def tn03():
             saved = (1 - len(r['raw']) / len(r['decoded'])) * 100
             rows[-1]['passed'] &= valid
             rows[-1]['note'] = f'saved={saved:.2f}%; sha256(decoded)={hashlib.sha256(r["decoded"]).hexdigest()}; content-type={r["headers"].get("Content-Type")}; content-encoding={r["headers"].get("Content-Encoding", "identity")}'
+    # ETag / If-None-Match -> 304 Not Modified
+    first = call('TN03', 'etag miss 200', 'GET', f'dataset/?{config}&representation=json&encoding=identity', 200,
+                 check=lambda r: bool(r['headers'].get('ETag')))
+    etag = first['headers'].get('ETag', '')
+    call('TN03', 'etag hit 304', 'GET', f'dataset/?{config}&representation=json&encoding=identity', 304,
+         headers={'If-None-Match': etag}, check=lambda r: r['raw'] == b'' and r['headers'].get('X-Lab-Cache-Status') == 'HIT-304')
+    # Request-side GzipJsonRequestMiddleware (201, 400 invalid, 413 oversized)
+    gz_raw = json.dumps({'name': 'TN03 Gzip Request', 'quantity': 5}).encode('utf-8')
+    gz_ok = call('TN03', 'gzip request 201', 'POST', 'items/', 201, gzip.compress(gz_raw, mtime=0),
+                 headers={'Content-Type': 'application/json', 'Content-Encoding': 'gzip'},
+                 check=lambda r: r['headers'].get('X-Lab-Request-Decompressed') == str(len(gz_raw)))
+    if gz_ok['data'] and gz_ok['data'].get('id'):
+        call('TN03', 'gzip cleanup', 'DELETE', f'items/{gz_ok["data"]["id"]}/', 200)
+    call('TN03', 'gzip invalid 400', 'POST', 'items/', 400, b'not-valid-gzip',
+         headers={'Content-Type': 'application/json', 'Content-Encoding': 'gzip'})
+    bomb_raw = json.dumps({'name': 'A' * 17000, 'quantity': 1}).encode('utf-8')
+    call('TN03', 'gzip bomb 413', 'POST', 'items/', 413, gzip.compress(bomb_raw, mtime=0),
+         headers={'Content-Type': 'application/json', 'Content-Encoding': 'gzip'})
 
 
 def tn04():
     for name, token, expected in [('missing', None, 401), ('invalid', 'invalid', 401), ('reader', 'lab-reader', 403), ('writer', 'lab-writer', 200)]:
         call('TN04', name, 'GET', 'probe/', expected, headers={'Authorization': 'Bearer ' + token} if token else {})
+    for name, cred, expected in [('basic reader', 'lab-reader:demo', 403), ('basic writer', 'lab-writer:demo', 200), ('basic bad', 'nobody:wrong', 401)]:
+        encoded = base64.b64encode(cred.encode('utf-8')).decode('ascii')
+        call('TN04', name, 'GET', 'probe/', expected, headers={'Authorization': 'Basic ' + encoded})
     remaining = None
     for i in range(8):
         # Infer remaining budget from first actual response; verify subsequent sequence.

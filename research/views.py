@@ -6,10 +6,13 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import re
+import time
 from html import escape
 from secrets import token_urlsafe
 from django.core.cache import cache
+from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from rest_framework import serializers
@@ -114,11 +117,12 @@ class Items(APIView):
     def post(self, request, pk=None):
         if pk is not None:
             return Response({'detail': 'Phương thức không được hỗ trợ tại đường dẫn này.'}, status=405)
-        if Item.objects.count() >= 200:
-            return Response({'detail': 'Tối đa 200 bản ghi giả; xóa bản ghi cũ trước.'}, status=409)
-        serializer = ItemSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
+        with transaction.atomic():
+            if Item.objects.count() >= 200:
+                return Response({'detail': 'Tối đa 200 bản ghi giả; xóa bản ghi cũ trước.'}, status=409)
+            serializer = ItemSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
         return Response(serializer.data, status=201)
 
     def update(self, request, pk, partial):
@@ -266,14 +270,20 @@ class Rate(APIView):
         if request.user is None:
             return Response({'detail': 'Synthetic identity required.'}, status=401)
         key = f'research-rate:{request.user.name}'
-        cache.add(key, 0, 60)
+        exp_key = f'research-rate-exp:{request.user.name}'
+        now = time.monotonic()
+        if cache.add(key, 0, 60):
+            cache.set(exp_key, now + 60, 60)
         try:
             count = cache.incr(key)
         except ValueError:
             cache.set(key, 1, 60)
+            cache.set(exp_key, now + 60, 60)
             count = 1
         if count > 5:
-            return Response({'detail': '5/minute per test identity.'}, status=429, headers={'Retry-After': '60'})
+            exp = cache.get(exp_key)
+            retry_after = max(1, min(60, math.ceil(exp - now))) if exp else 60
+            return Response({'detail': '5/minute per test identity.'}, status=429, headers={'Retry-After': str(retry_after)})
         return Response({'request': count, 'limit': 5})
 
 
@@ -281,6 +291,7 @@ PAYLOAD = '<script>document.body.dataset.executed="yes";parent.postMessage({lab:
 
 
 class StoreXSS(APIView):
+    """Legacy V1 fixed-fixture Stored XSS endpoint preserved for regression compatibility."""
     parser_classes = [JSONParser]
 
     def post(self, request):

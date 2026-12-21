@@ -233,14 +233,17 @@ def render_payload(request, pk):
                           'value': profile['cookie'] if profile['cookie'] and not httponly else ''}
     style = (
         f'<style nonce="{nonce}">'
-        '*{box-sizing:border-box}body{margin:0;padding:10px 12px;font:13px/1.45 "Segoe UI",Arial,sans-serif;background:#f8fafc;color:#1e293b}'
-        '.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #cbd5e1;font-size:12px}'
+        '*{box-sizing:border-box}body{margin:0;padding:12px 14px;font:13px/1.5 "Segoe UI",Arial,sans-serif;background:#f8fafc;color:#1e293b}'
+        '.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;font-size:12px}'
         '.badges{display:flex;gap:5px;flex-wrap:wrap}'
-        '.pill{padding:2px 7px;border-radius:999px;font-weight:600;font-size:11px;border:1px solid #cbd5e1;background:#fff}'
+        '.pill{padding:2px 8px;border-radius:999px;font-weight:600;font-size:11px;border:1px solid #cbd5e1;background:#fff}'
         '.pill-warn{background:#fef3c7;border-color:#f59e0b;color:#92400e}'
         '.pill-ok{background:#dcfce7;border-color:#22c55e;color:#166534}'
         '.pill-bad{background:#fee2e2;border-color:#ef4444;color:#991b1b}'
-        '.comment{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px}'
+        '.post-card{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;margin-bottom:10px}'
+        '.post-head{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#64748b;margin-bottom:5px}'
+        '.post-head strong{color:#0f172a;font-size:12.5px}'
+        '.comment{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px}'
         '.author{font-size:12px;color:#475569;margin:0 0 6px}'
         '.author strong{color:#0f172a}'
         'pre{margin:0;padding:8px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;font:12px/1.45 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}'
@@ -248,16 +251,16 @@ def render_payload(request, pk):
         '.banner-safe{background:#ecfdf5;border:1px solid #10b981;color:#065f46}'
         '.banner-vuln{background:#fef2f2;border:1px solid #ef4444;color:#7f1d1d}'
         '.banner-vuln code{background:#fee2e2;padding:1px 5px;border-radius:4px;font-family:Consolas,monospace}'
-        '.dom-target{padding:8px;border:1px solid #cbd5e1;border-radius:6px;margin:8px 0;background:#fff;overflow-wrap:anywhere}'
-        '.dom-changed{border-color:#f59e0b;background:#fef3c7;color:#92400e}'
-        '.local-report{font-size:12px;overflow-wrap:anywhere}'
+        '.dom-target{padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;background:#f8fafc;color:#0f172a;overflow-wrap:anywhere}'
+        '.dom-changed{border-color:#ef4444;background:#fef2f2;color:#991b1b;font-weight:600}'
+        '.local-report{font-size:12px;margin-top:4px;overflow-wrap:anywhere}'
         '</style>'
     )
     mode_badge = '<span class="pill pill-bad">Không escape (Lỗ hổng)</span>' if mode == 'vulnerable' else '<span class="pill pill-ok">Có escape (An toàn)</span>'
-    http_badge = '<span class="pill pill-ok">HttpOnly: BẬT (mô phỏng)</span>' if httponly else '<span class="pill pill-warn">HttpOnly: TẮT (mô phỏng)</span>'
+    http_badge = '<span class="pill pill-ok">HttpOnly: BẬT</span>' if httponly else '<span class="pill pill-warn">HttpOnly: TẮT</span>'
     header_html = (
         '<div class="bar">'
-        f'<span><strong>Người xem (Victim):</strong> {escape(profile["label"])}</span>'
+        f'<span><strong>Phiên trình duyệt:</strong> {escape(profile["label"])}</span>'
         f'<span class="badges">{http_badge}{mode_badge}</span>'
         '</div>'
     )
@@ -270,24 +273,29 @@ def render_payload(request, pk):
         'const lab=Object.freeze({demo(kind,params){operations=[["DOM","COOKIE"].includes(kind)?{action:kind,params}:{method:kind,params}]},sequence(value){operations=value}});'
         '</script>'
     )
-    target_html = '<div id="dom-target" class="dom-target">' + escape(DOM_ORIGINAL) + '</div>'
+    target_html = (
+        '<div class="post-card">'
+        '<div class="post-head"><strong>Thông báo ghim của cửa hàng</strong><span>Bài viết công khai</span></div>'
+        '<div id="dom-target" class="dom-target">' + escape(DOM_ORIGINAL) + '</div>'
+        '</div>'
+    )
     if mode == 'vulnerable':
         call = f'lab.sequence({js_literal(ops)});' if method == 'CUSTOM' else f'lab.demo({js_literal(method)},{js_literal(ops[0]["params"])});'
         comment_body = (
-            '<div class="comment">'
-            '<p class="author"><strong>attacker_demo</strong> đã đăng bình luận chứa payload (không qua Output Encoding):</p>'
-            + target_html +
-            '<div id="xss-visual" class="banner banner-vuln">Đang thực thi script...</div>'
+            target_html
+            + '<div class="comment">'
+            '<p class="author"><strong>attacker_demo</strong> vừa bình luận (server xuất thẳng HTML, không escape):</p>'
+            '<div id="xss-visual" class="banner banner-vuln">Trình duyệt đang thực thi kịch bản nhúng...</div>'
             f'<script nonce="{nonce}">{call}</script>'
             '</div>'
         )
     else:
         comment_body = (
-            '<div class="comment">'
-            '<p class="author"><strong>attacker_demo</strong> đã đăng bình luận (đã áp dụng Output Encoding):</p>'
-            + target_html +
+            target_html
+            + '<div class="comment">'
+            '<p class="author"><strong>attacker_demo</strong> vừa bình luận (server đã áp dụng Output Encoding):</p>'
             '<pre>' + escape(stored.source) + '</pre>'
-            '<div class="banner banner-safe">Chuỗi &lt;script&gt; được hiển thị dưới dạng văn bản. Không thực hiện hành vi của payload.</div>'
+            '<div class="banner banner-safe">✓ Chuỗi &lt;script&gt; bị vô hiệu hóa thành văn bản thuần. Trang web và dữ liệu của nạn nhân giữ nguyên.</div>'
             '</div>'
         )
     report = (

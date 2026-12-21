@@ -61,8 +61,45 @@ $('headers').addEventListener('input', ()=>{setRequestStatus('');updateHeaderFee
 ['endpoint','body'].forEach(id=>$(id).addEventListener('input',()=>setRequestStatus('')));
 $('body').addEventListener('input',updateBodyFeedback);
 let inspectorResponse = null;
+let inspectorRequest = null;
+const httpReason = {200:'OK',201:'Created',204:'No Content',304:'Not Modified',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',405:'Method Not Allowed',409:'Conflict',413:'Payload Too Large',415:'Unsupported Media Type',429:'Too Many Requests',500:'Internal Server Error'};
+function updateInspectorBadge(status) {
+  const badge = $('inspector-badge');
+  if (!badge) return;
+  if (!status) { badge.hidden = true; badge.textContent = ''; badge.className = 'inspector-badge'; return; }
+  badge.hidden = false;
+  badge.textContent = String(status);
+  badge.className = 'inspector-badge ' + (status < 300 ? 'status-ok' : status < 400 ? 'status-warn' : 'status-err');
+}
+function renderRequestView() {
+  if (!inspectorRequest) return;
+  const rawMode = Boolean($('raw-http-toggle')?.checked);
+  if ($('request-view-title')) $('request-view-title').textContent = rawMode ? 'Request đã gửi · Raw HTTP/1.1' : 'Request đã gửi';
+  if (rawMode) {
+    const reqTarget = inspectorRequest.path + (inspectorRequest.query ? '?[redacted]' : '');
+    const host = (typeof location !== 'undefined' && location.host) ? location.host : '127.0.0.1:8000';
+    const hdrLines = [`Host: ${host}`, ...Object.entries(inspectorRequest.headers_configured || {}).map(([k, v]) => `${k}: ${v}`)];
+    const bodyText = inspectorRequest.body !== null && inspectorRequest.body !== undefined ? '\n\n' + inspectorRequest.body : '';
+    $('request-view').textContent = `${inspectorRequest.method} ${reqTarget} HTTP/1.1\n${hdrLines.join('\n')}${bodyText}`;
+  } else {
+    $('request-view').textContent = inspectorRequest.structuredJson;
+    resizeJSONDisplay($('request-view'));
+  }
+}
+function renderResponseHeaders() {
+  if (!inspectorResponse || !inspectorResponse.headers) return;
+  const rawMode = Boolean($('raw-http-toggle')?.checked);
+  const lines = Object.entries(inspectorResponse.headers).map(([key, value]) => `${key}: ${value}`).join('\n');
+  if (rawMode) {
+    const reason = httpReason[inspectorResponse.status] || '';
+    $('response-headers').textContent = `HTTP/1.1 ${inspectorResponse.status}${reason ? ' ' + reason : ''}\n${lines}`;
+  } else {
+    $('response-headers').textContent = lines;
+  }
+}
 function renderResponseBody() {
   if (!inspectorResponse) return;
+  renderResponseHeaders();
   const {text, status, size, contentType, method, path} = inspectorResponse;
   const protectedText = text;
   let displayed = protectedText;
@@ -75,6 +112,7 @@ function renderResponseBody() {
   $('response-note').textContent = !size ? 'Body rỗng.' : formatted ? 'Bỏ tích để xem nguyên văn.' : '';
 }
 $('pretty-json').addEventListener('change', renderResponseBody);
+$('raw-http-toggle')?.addEventListener('change', () => { renderRequestView(); renderResponseBody(); });
 function formatJSON(text) {
   // Preserve every token, including large integers; only change outside-string whitespace.
   const tokens=text.match(/"(?:\\.|[^"\\])*"|[^\s]/g)||[];
@@ -217,6 +255,7 @@ function showPage(name) {
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 function clearInspector(message) {
   inspectorResponse = null;
+  inspectorRequest = null;
   $('metrics').textContent = message;
   $('request-view').textContent = 'Không có request HTTP mới được xác nhận.';
   $('response-headers').textContent = '';
@@ -244,11 +283,13 @@ async function send(method,path,body=null,headers={}) {
   headers={...headers,'X-Lab-Request':'research'};
   const options={method,headers,credentials:'omit',redirect:'error',cache:'no-store'};
   if(!['GET','DELETE'].includes(method)&&body!==null) options.body=body;
+  const redactedHeaders = redact(headers);
+  const safeReqBody = options.body !== undefined ? (typeof options.body === 'string' ? safeBody(options.body) : `[binary ${options.body.byteLength ?? options.body.length ?? 0} bytes]`) : null;
   const requestView=JSON.stringify({method,path:target.pathname,query:target.search?'[giá trị query không hiển thị]':'',
-    headers_configured:redact(headers),browser_headers:'Host, Cookie, Content-Length, Accept-Encoding và các header khác do browser quản lý/không quan sát được',
-    body:options.body!==undefined?safeBody(options.body):null},null,2);
-    $('request-view').textContent=requestView;
-    resizeJSONDisplay($('request-view'));
+    headers_configured:redactedHeaders,browser_headers:'Host, Cookie, Content-Length, Accept-Encoding và các header khác do browser quản lý/không quan sát được',
+    body:safeReqBody},null,2);
+  inspectorRequest = {method, path:target.pathname, query:target.search, headers_configured:redactedHeaders, body:safeReqBody, structuredJson:requestView};
+  renderRequestView();
   $('metrics').textContent=`${method} · Đang gửi yêu cầu…`;
   const start=performance.now();
   let response,bytes;
@@ -271,7 +312,8 @@ async function send(method,path,body=null,headers={}) {
   const rh=Object.fromEntries(response.headers.entries());
   $('metrics').textContent=`${method} · ${response.status} · ${elapsed.toFixed(2)} ms trình duyệt · ${bytes.length} bytes đã giải nén · ${rh['x-lab-server-ms']||'—'} ms server`;
   $('response-headers').textContent=Object.entries(rh).map(([key,value])=>`${key}: ${value}`).join('\n');
-  inspectorResponse={text,status:response.status,size:bytes.length,contentType:rh['content-type']||'',method,path:target.pathname};
+  inspectorResponse={text,status:response.status,size:bytes.length,contentType:rh['content-type']||'',method,path:target.pathname,headers:rh};
+  updateInspectorBadge(response.status);
   renderResponseBody();
   return {status:response.status,path:target.pathname,data,text,headers:rh,latency_ms:+elapsed.toFixed(3),size_bytes:bytes.length};
 }
@@ -289,6 +331,7 @@ $('request-form').addEventListener('submit',async e=>{
     if ($('endpoint').value.includes('{id}')) {clearInspector('Bị chặn ở client: thay {id} bằng ID thật. Không có HTTP status từ server.');setRequestStatus('Thay {id} trong endpoint bằng ID thật từ GET hoặc POST.', 'error');return;}
     const method = $('method').value, path = $('endpoint').value;
     const r = await send(method,path,$('body').value,headers);
+    if (typeof loadCrudItems === 'function' && path.startsWith(api + 'items/')) await loadCrudItems();
     await refreshEvents();
   } catch(err) {
     if(err.message.startsWith('Bị chặn ở client:')) clearInspector(err.message);
@@ -316,6 +359,49 @@ async function refreshEvents(){try{const r=await fetch(api+'events/',{credential
 $('refresh-events').addEventListener('click',refreshEvents);
 $('export-results').addEventListener('click',()=>{const keys=['group','case','expected','actual','passed','method','latency_ms','size_bytes','note'];const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+[keys,...results.map(r=>keys.map(k=>k==='group'?groupLabel(r[k]):r[k]))].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='http-experiments.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 refreshEvents();
+
+async function loadCrudItems() {
+  const tbody = $('crud-items');
+  if (!tbody) return;
+  try {
+    const r = await fetch(api + 'items/', {credentials: 'omit', cache: 'no-store'});
+    if (!r.ok) return;
+    const data = await r.json();
+    const list = Array.isArray(data?.items) ? data.items : [];
+    if ($('crud-items-count')) $('crud-items-count').textContent = `· ${list.length} bản ghi`;
+    tbody.replaceChildren();
+    if (!list.length) {
+      const tr = document.createElement('tr'), td = document.createElement('td');
+      td.colSpan = 4; td.textContent = 'Chưa có bản ghi nào. Hãy chọn POST phía trên để tạo bản ghi đầu tiên.';
+      tr.append(td); tbody.append(tr); return;
+    }
+    list.forEach(item => {
+      const tr = document.createElement('tr');
+      [item.id, item.name, item.quantity].forEach(val => {
+        const td = document.createElement('td'); td.textContent = val; tr.append(td);
+      });
+      const tdAct = document.createElement('td');
+      const wrap = document.createElement('div'); wrap.className = 'crud-row-actions';
+      [['GET', 'Xem'], ['PATCH', 'Sửa'], ['DELETE', 'Xóa']].forEach(([m, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.textContent = `${label} (${m})`;
+        btn.addEventListener('click', () => {
+          itemId = item.id;
+          $('method').value = m;
+          applyMethodDefaults();
+          $('endpoint').value = `${api}items/${item.id}/`;
+          if (m === 'PATCH') $('body').value = JSON.stringify({quantity: item.quantity + 1});
+          updateHeaderFeedback(); updateBodyFeedback(); formatJSONEditors();
+          setRequestStatus(`Đã điền nhanh ${m} cho bản ghi #${item.id} (${item.name}). Bấm "Gửi yêu cầu" để thực thi.`);
+        });
+        wrap.append(btn);
+      });
+      tdAct.append(wrap); tr.append(tdAct); tbody.append(tr);
+    });
+  } catch { /* Non-fatal helper refresh. */ }
+}
+$('crud-refresh')?.addEventListener('click', loadCrudItems);
+document.querySelectorAll('[data-page="workbench"]').forEach(b => b.addEventListener('click', loadCrudItems));
 
 // A single Inspector is placed in the shared workspace directly by the template.
 
@@ -564,6 +650,77 @@ $('etag-compare')?.addEventListener('click',async()=>{
     await refreshEvents();
   }catch(err){$('notice').textContent=err.message;}finally{button.disabled=false;}
 });
+
+async function gzipBytesClient(text) {
+  if (typeof CompressionStream === 'undefined') throw Error('Trình duyệt hiện tại không hỗ trợ CompressionStream("gzip").');
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function runGzipRequestCase(kind) {
+  const buttons = ['gzip-req-valid', 'gzip-req-bad', 'gzip-req-bomb'].map(id => $(id)).filter(Boolean);
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    let rawBytes, bodyBytes, label;
+    if (kind === 'valid') {
+      const jsonText = JSON.stringify({name: 'JSON nén GZip', quantity: 5});
+      rawBytes = new TextEncoder().encode(jsonText);
+      bodyBytes = await gzipBytesClient(jsonText);
+      label = 'Gửi JSON nén GZip hợp lệ';
+    } else if (kind === 'bad') {
+      rawBytes = new TextEncoder().encode('not-a-valid-gzip-stream');
+      bodyBytes = rawBytes;
+      label = 'Gửi luồng GZip hỏng';
+    } else {
+      const bombText = JSON.stringify({name: 'A'.repeat(17500), quantity: 1});
+      rawBytes = new TextEncoder().encode(bombText);
+      bodyBytes = await gzipBytesClient(bombText);
+      label = 'Thử GZip Bomb vượt ngưỡng';
+    }
+    const headers = {'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'X-Lab-Request': 'research'};
+    const target = new URL(api + 'items/', location.origin);
+    const reqSummary = JSON.stringify({
+      method: 'POST', path: target.pathname, query: '',
+      headers_configured: headers,
+      browser_headers: 'Body được nén GZip nhị phân từ phía trình duyệt',
+      body: `[gzip binary ${bodyBytes.length} B (gốc ${rawBytes.length} B)]`
+    }, null, 2);
+    inspectorRequest = {method: 'POST', path: target.pathname, query: '', headers_configured: headers, body: `[gzip binary ${bodyBytes.length} B]`, structuredJson: reqSummary};
+    renderRequestView();
+    $('metrics').textContent = 'POST · Đang gửi body nén GZip…';
+    const start = performance.now();
+    const resp = await fetch(target, {method: 'POST', headers, body: bodyBytes, credentials: 'omit', redirect: 'error', cache: 'no-store'});
+    const respBytes = new Uint8Array(await resp.arrayBuffer());
+    const elapsed = performance.now() - start;
+    const text = new TextDecoder().decode(respBytes);
+    const rh = Object.fromEntries(resp.headers.entries());
+    $('metrics').textContent = `POST · ${resp.status} · ${elapsed.toFixed(2)} ms trình duyệt · ${respBytes.length} bytes · ${rh['x-lab-server-ms'] || '—'} ms server`;
+    inspectorResponse = {text, status: resp.status, size: respBytes.length, contentType: rh['content-type'] || '', method: 'POST', path: target.pathname, headers: rh};
+    updateInspectorBadge(resp.status);
+    renderResponseBody();
+    const badge = $('gzip-req-badge');
+    if (badge) {
+      badge.hidden = false;
+      badge.textContent = `HTTP ${resp.status} · gửi ${bodyBytes.length} B`;
+      badge.className = 'etag-badge' + (resp.status === 201 || resp.status === 413 || resp.status === 400 ? ' hit' : '');
+    }
+    const extra = kind === 'valid'
+      ? `Server tự động giải nén (${rh['x-lab-request-decompressed'] || rawBytes.length} B) và tạo bản ghi thành công (201).`
+      : kind === 'bad'
+        ? 'Middleware bắt lỗi giải nén và chặn ngay với 400 Bad Request.'
+        : `Nén ${rawBytes.length.toLocaleString('en-US')} B xuống chỉ còn ${bodyBytes.length} B; middleware ngắt đọc và chặn GZip bomb bằng 413 Payload Too Large.`;
+    if ($('gzip-req-status')) $('gzip-req-status').textContent = `${label} → HTTP ${resp.status}. ${extra}`;
+    results.push({group: 'TN03', case: label, expected: kind === 'valid' ? 201 : kind === 'bad' ? 400 : 413, actual: resp.status, passed: resp.status === (kind === 'valid' ? 201 : kind === 'bad' ? 400 : 413), method: 'POST', latency_ms: +elapsed.toFixed(3), size_bytes: respBytes.length, note: `gzip ${bodyBytes.length} B / raw ${rawBytes.length} B`});
+    if (resp.status === 201) await loadCrudItems();
+    await refreshEvents();
+  } catch (err) {
+    if ($('gzip-req-status')) $('gzip-req-status').textContent = 'Lỗi: ' + err.message;
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+  }
+}
+$('gzip-req-valid')?.addEventListener('click', () => runGzipRequestCase('valid'));
+$('gzip-req-bad')?.addEventListener('click', () => runGzipRequestCase('bad'));
+$('gzip-req-bomb')?.addEventListener('click', () => runGzipRequestCase('bomb'));
 function syncThemeButton() {
   const button = $('theme');
   if (!button) return;
@@ -585,6 +742,7 @@ syncThemeButton();
 
 // One layout preference shared by every experiment, independent of HTTP data.
 function initWorkspaceDivider(workspace, divider, storage) {
+  if (!workspace || !divider) return;
   const key = 'http-workspace-left-ratio';
   const initial = 59, min = 35, max = 65;
   let ratio = initial, drag = null;
@@ -738,6 +896,151 @@ function initInspectorToggle(root, toggle, storage) {
   toggle.addEventListener('click', () => apply(root.dataset.inspector !== 'hidden', true));
 }
 initInspectorToggle(document.documentElement, $('inspector-toggle'), localStorage);
+
+// Floating resizable HTTP Inspector window (chatbot-style FAB + Windows-like edge/corner resize).
+function initFloatingInspector(host, fab, sidebarToggle, closeBtn, maxBtn, handles, storage) {
+  if (!host || !fab) return;
+  const openKey = 'http-inspector-open', wKey = 'http-inspector-w', hKey = 'http-inspector-h';
+  const defaultW = 560, defaultH = 600, minW = 320, minH = 280;
+  function setOpen(open, persist = false) {
+    host.hidden = !open;
+    fab.setAttribute('aria-expanded', String(open));
+    const label = open ? 'Thu nhỏ HTTP Inspector' : 'Mở HTTP Inspector';
+    fab.setAttribute('title', label);
+    if (sidebarToggle) {
+      sidebarToggle.setAttribute('aria-pressed', String(open));
+      sidebarToggle.setAttribute('aria-label', label);
+      sidebarToggle.setAttribute('title', label);
+      sidebarToggle.setAttribute('data-tooltip', label);
+      const span = sidebarToggle.querySelector?.('.nav-label');
+      if (span) span.textContent = open ? 'Ẩn Inspector' : 'HTTP Inspector';
+    }
+    if (persist) {
+      try { storage.setItem(openKey, open ? '1' : '0'); } catch { /* Works without storage. */ }
+    }
+  }
+  function setSize(w, h, persist = false) {
+    const maxW = Math.max(minW, (typeof window !== 'undefined' ? window.innerWidth : 1440) - 28);
+    const maxH = Math.max(minH, (typeof window !== 'undefined' ? window.innerHeight : 900) - 96);
+    const nw = Math.round(Math.max(minW, Math.min(maxW, Number.isFinite(w) ? w : defaultW)));
+    const nh = Math.round(Math.max(minH, Math.min(maxH, Number.isFinite(h) ? h : defaultH)));
+    host.style.setProperty('--insp-w', `${nw}px`);
+    host.style.setProperty('--insp-h', `${nh}px`);
+    if (persist) {
+      try { storage.setItem(wKey, String(nw)); storage.setItem(hKey, String(nh)); } catch { /* Works without storage. */ }
+    }
+  }
+  let savedOpen = false, savedW = defaultW, savedH = defaultH;
+  try {
+    savedOpen = storage.getItem(openKey) === '1';
+    const rw = Number.parseFloat(storage.getItem(wKey)), rh = Number.parseFloat(storage.getItem(hKey));
+    if (Number.isFinite(rw)) savedW = rw;
+    if (Number.isFinite(rh)) savedH = rh;
+  } catch { /* Defaults. */ }
+  setSize(savedW, savedH);
+  setOpen(savedOpen);
+  const toggleOpen = () => setOpen(host.hidden, true);
+  fab.addEventListener('click', toggleOpen);
+  if (sidebarToggle) {
+    const cloned = sidebarToggle.cloneNode(true);
+    sidebarToggle.replaceWith(cloned);
+    sidebarToggle = cloned;
+    setOpen(savedOpen);
+    sidebarToggle.addEventListener('click', toggleOpen);
+  }
+  closeBtn?.addEventListener('click', () => setOpen(false, true));
+  maxBtn?.addEventListener('click', () => {
+    const maximized = host.dataset.maximized !== 'true';
+    host.dataset.maximized = String(maximized);
+    maxBtn.setAttribute('aria-pressed', String(maximized));
+  });
+  host.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false, true); });
+  let drag = null;
+  Object.entries(handles || {}).forEach(([dir, el]) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || drag) return;
+      event.preventDefault();
+      host.dataset.maximized = 'false';
+      maxBtn?.setAttribute('aria-pressed', 'false');
+      el.setPointerCapture?.(event.pointerId);
+      const rect = host.getBoundingClientRect();
+      drag = {id: event.pointerId, dir, x: event.clientX, y: event.clientY, w: rect.width, h: rect.height};
+      host.classList.add('is-resizing');
+    });
+    const move = event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const nw = drag.dir.includes('w') ? drag.w + (drag.x - event.clientX) : drag.w;
+      const nh = drag.dir.includes('n') ? drag.h + (drag.y - event.clientY) : drag.h;
+      setSize(nw, nh);
+    };
+    const finish = event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      if (event.type === 'pointerup') move(event);
+      const rect = host.getBoundingClientRect();
+      drag = null;
+      host.classList.remove('is-resizing');
+      setSize(rect.width, rect.height, true);
+    };
+    el.addEventListener('pointermove', move);
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => el.addEventListener(t, finish));
+    el.addEventListener('dblclick', () => setSize(defaultW, defaultH, true));
+  });
+  if (typeof window !== 'undefined') {
+    window.openFloatingInspector = () => setOpen(true, true);
+  }
+}
+initFloatingInspector(
+  $('inspector-host'), $('inspector-fab'), $('inspector-toggle'),
+  $('inspector-close'), $('inspector-maximize'),
+  {nw: $('inspector-resize-nw'), n: $('inspector-resize-n'), w: $('inspector-resize-w')},
+  localStorage
+);
+
+// Draggable split divider between Attacker (left) and Victim (right) inside Stored XSS page.
+function initXssSplitDivider(container, divider, storage) {
+  if (!container || !divider) return;
+  const key = 'http-xss-left-ratio', initial = 46, min = 34, max = 66;
+  let ratio = initial, drag = null;
+  function setRatio(value, persist = false) {
+    ratio = Math.round(Math.max(min, Math.min(max, Number.isFinite(value) ? value : initial)));
+    container.style.setProperty('--xss-left', `${ratio}fr`);
+    container.style.setProperty('--xss-right', `${100 - ratio}fr`);
+    divider.setAttribute('aria-valuenow', String(ratio));
+    divider.setAttribute('aria-valuetext', `Attacker ${ratio}%, Victim ${100 - ratio}%`);
+    if (persist) {
+      try { storage.setItem(key, String(ratio)); } catch { /* Works without storage. */ }
+    }
+  }
+  let saved = initial;
+  try { saved = Number.parseFloat(storage.getItem(key)); } catch { /* Default. */ }
+  setRatio(saved);
+  divider.addEventListener('pointerdown', event => {
+    const width = container.clientWidth - divider.offsetWidth;
+    if (event.button !== 0 || drag || !divider.offsetWidth || width <= 0) return;
+    event.preventDefault();
+    divider.focus({preventScroll: true});
+    divider.setPointerCapture?.(event.pointerId);
+    drag = {id: event.pointerId, x: event.clientX, ratio, width};
+    container.classList.add('is-resizing');
+  });
+  const move = event => { if (drag && event.pointerId === drag.id) setRatio(drag.ratio + (event.clientX - drag.x) / drag.width * 100); };
+  const finish = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (event.type === 'pointerup') move(event);
+    drag = null; container.classList.remove('is-resizing'); setRatio(ratio, true);
+  };
+  divider.addEventListener('pointermove', move);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => divider.addEventListener(t, finish));
+  divider.addEventListener('dblclick', () => setRatio(initial, true));
+  divider.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 10 : 5;
+    const next = {ArrowLeft: ratio - step, ArrowRight: ratio + step, Home: min, End: max, Enter: initial};
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault(); setRatio(next[event.key], true);
+  });
+}
+initXssSplitDivider($('xss-split'), $('xss-divider'), localStorage);
 
 // Keep sidebar active state synchronized for anchor links (journal & usage guide).
 function syncAnchorNav(hash) {
