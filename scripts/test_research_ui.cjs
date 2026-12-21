@@ -148,6 +148,28 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   expectRatio(59);fire('keydown',{key:'Home'});expectRatio(35);assertions++;
   assert.deepEqual([el('request-view').textContent,el('response-headers').textContent,output.textContent],priorContent);
   assert.equal(calls.length,priorCalls);assertions++;
+  // Full-width Inspector resize handles: each field is independently adjustable.
+  run(source.slice(source.indexOf('function initInspectorResize('), source.indexOf("['request-view','response-headers','response-body'].forEach(id => initInspectorResize")));
+  const initResize = run('initInspectorResize');
+  function resizeFixture(id) {
+    const field = {id, style:{height:''}, textContent:'-', getBoundingClientRect(){return {height:parseFloat(this.style.height)||120};}};
+    const handlers={}, attrs={}, classes=new Set();
+    const handle = {focus(){}, setPointerCapture(id){this.capture=id;},
+      classList:{add:c=>classes.add(c),remove:c=>classes.delete(c)},
+      addEventListener:(type,fn)=>handlers[type]=fn, setAttribute:(k,v)=>attrs[k]=v};
+    initResize(field,handle);
+    return {field,handle,attrs,classes,fire:(type,props={})=>handlers[type]({type,button:0,pointerId:1,clientY:100,preventDefault(){},...props})};
+  }
+  const requestResize=resizeFixture('request-view'), headerResize=resizeFixture('response-headers'), bodyResize=resizeFixture('response-body');
+  requestResize.fire('pointerdown');requestResize.fire('pointermove',{clientY:180});
+  assert.equal(requestResize.field.style.height,'200px');assert.equal(requestResize.handle.capture,1);assert(requestResize.classes.has('is-dragging'));assertions++;
+  assert.equal(headerResize.field.style.height,'');assert.equal(bodyResize.field.style.height,'');assertions++;
+  requestResize.fire('pointermove',{clientY:300,pointerId:2});assert.equal(requestResize.field.style.height,'200px');assertions++;
+  requestResize.fire('pointerup',{clientY:-1000});assert.equal(requestResize.field.style.height,'42px');assert(!requestResize.classes.has('is-dragging'));assertions++;
+  headerResize.fire('pointerdown');headerResize.fire('pointermove',{clientY:5000});assert.equal(headerResize.field.style.height,'2400px');headerResize.fire('pointercancel');assert(!headerResize.classes.has('is-dragging'));assertions++;
+  bodyResize.fire('keydown',{key:'ArrowDown'});assert.equal(bodyResize.field.style.height,'136px');assert.equal(bodyResize.attrs['aria-valuenow'],'136');assertions++;
+  headerResize.fire('dblclick');assert.equal(headerResize.field.style.height,'');assert.equal(headerResize.attrs['aria-valuenow'],'120');assertions++;
+  bodyResize.fire('pointerdown',{button:2});bodyResize.fire('pointermove',{clientY:900});assert.equal(bodyResize.field.style.height,'136px');assertions++;
   // Exercise collapsible sidebar toggle and persistence.
   run(source.slice(source.indexOf('function initSidebarToggle('), source.lastIndexOf('initSidebarToggle(document.documentElement')));
   const initSidebar = run('initSidebarToggle');

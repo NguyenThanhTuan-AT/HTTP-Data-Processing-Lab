@@ -635,6 +635,65 @@ function initWorkspaceDivider(workspace, divider, storage) {
 }
 initWorkspaceDivider($('lab-workspace'), $('workspace-divider'), localStorage);
 
+// Full-width vertical resize handles, separate from the code and its scrollbar.
+function initInspectorResize(field, handle) {
+  if (!field || !handle) return;
+  const min = 42, max = 2400;
+  let drag = null;
+  const height = () => field.getBoundingClientRect().height;
+  function syncValue() {
+    const current = Math.round(height());
+    if (current) {
+      handle.setAttribute('aria-valuenow', String(current));
+      handle.setAttribute('aria-valuetext', current + ' pixel');
+    }
+  }
+  function setHeight(value) {
+    field.style.height = Math.round(Math.max(min, Math.min(max, value))) + 'px';
+    syncValue();
+  }
+  function reset() {
+    field.style.height = '';
+    syncValue();
+    if (field.id === 'response-body') renderResponseBody();
+    if (field.id === 'request-view') {
+      try { JSON.parse(field.textContent); field.textContent = formatJSON(field.textContent); } catch { /* Keep non-JSON as-is. */ }
+    }
+  }
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag || !height()) return;
+    event.preventDefault();
+    handle.focus({preventScroll:true});
+    handle.setPointerCapture(event.pointerId);
+    drag = {id:event.pointerId, y:event.clientY, height:height()};
+    handle.classList.add('is-dragging');
+  });
+  function move(event) {
+    if (drag && event.pointerId === drag.id) setHeight(drag.height + event.clientY - drag.y);
+  }
+  function finish(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (event.type === 'pointerup') move(event);
+    drag = null;
+    handle.classList.remove('is-dragging');
+  }
+  handle.addEventListener('pointermove', move);
+  ['pointerup','pointercancel','lostpointercapture'].forEach(type => handle.addEventListener(type, finish));
+  handle.addEventListener('dblclick', reset);
+  handle.addEventListener('keydown', event => {
+    const step = event.shiftKey ? 48 : 16;
+    if (event.key === 'Enter') { event.preventDefault(); reset(); return; }
+    const next = {ArrowUp:height()-step, ArrowDown:height()+step, Home:min, End:max};
+    if (!Object.hasOwn(next,event.key)) return;
+    event.preventDefault();
+    setHeight(next[event.key]);
+  });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncValue).observe(field);
+  syncValue();
+}
+['request-view','response-headers','response-body'].forEach(id => initInspectorResize($(id), $(id+'-resize')));
+
+
 function initSidebarToggle(root, toggle, details, storage) {
   if (!root || !toggle) return;
   const key = 'http-sidebar-collapsed';
