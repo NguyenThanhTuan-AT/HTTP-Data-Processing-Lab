@@ -17,7 +17,7 @@ function el(id) {
 let calls = [], status = 200, body = '{"items":[]}', type = 'application/json', fail = false;
 const context = vm.createContext({
   document: {getElementById: el, querySelectorAll: () => []},
-  URL, TextDecoder, Uint8Array, performance, location: {origin: 'http://127.0.0.1:8016'},
+  URL, URLSearchParams, TextDecoder, Uint8Array, performance, location: {origin: 'http://127.0.0.1:8016'},
   fetch: async (url, options) => {
     calls.push({url: String(url), ...options});
     assert.equal(options.redirect, 'error');
@@ -38,7 +38,7 @@ async function submit() {
 async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
 (async () => {
   let assertions = 0;
-  const bad = ['/api/hhhh/i', '/admin/', '/api/admin/', '/api/research/admin/',
+  const bad = ['/api/external/items/', '/admin/', '/api/admin/', '/api/research/admin/',
     '//outside.invalid/api/research/', 'https://outside.invalid/api/research/',
     'http://127.0.0.1:8016/api/research/items/', '/api/research/../admin/',
     '/api/research/./items/', '/api/research/%2e%2e/admin/', '/api/research/%252e%252e/admin/',
@@ -66,7 +66,7 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   el('headers').value = '{"Authorization":"private-value","Host":"other"}'; await submit();
   assert(!el('request-view').textContent.includes('private-value'));
   // Out-of-scope target never reaches even the helper.
-  el('endpoint').value = '/api/hhhh/i'; const before = calls.length; await submit();
+  el('endpoint').value = '/api/external/items/'; const before = calls.length; await submit();
   assert.equal(calls.length, before); assert.equal(el('response-body').textContent, ''); assertions++;
   for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
     el('method').value = method; run('applyMethodDefaults()');
@@ -108,44 +108,44 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   el('pretty-json').checked=true;run('renderResponseBody()');assert.equal(output.textContent,originalJSON);assertions++;
   outputHeight=160;run('renderResponseBody()');assert(output.textContent.includes('\n'));assert(output.textContent.includes('9007199254740993'));assertions++;
   el('pretty-json').checked=false;run('renderResponseBody()');assert.equal(output.textContent,originalJSON);assertions++;
-  // Exercise the actual shared splitter with deterministic pointer/keyboard geometry.
-  run(source.slice(source.indexOf('function initWorkspaceDivider('), source.lastIndexOf("initWorkspaceDivider($('lab-workspace')")));
-  const initDivider = run('initWorkspaceDivider');
+  // Exercise the actual Stored XSS Attacker/Victim split divider with deterministic pointer/keyboard geometry.
+  run(source.slice(source.indexOf('function initXssSplitDivider('), source.lastIndexOf("initXssSplitDivider($('xss-split')")));
+  const initDivider = run('initXssSplitDivider');
   const values = new Map(), classes = new Set(), saved = new Map();
-  const workspace = {clientWidth:1018, style:{setProperty:(key,value)=>values.set(key,value)},
+  const xssSplit = {clientWidth:1016, style:{setProperty:(key,value)=>values.set(key,value)},
     classList:{add:value=>classes.add(value), remove:value=>classes.delete(value)}};
   const storage = {getItem:key=>saved.get(key), setItem:(key,value)=>saved.set(key,value)};
   function newDivider(store = storage) {
     const handlers = {}, attrs = {};
-    const divider = {offsetWidth:18, handlers, attrs, capture:null, focus(){},
+    const divider = {offsetWidth:16, handlers, attrs, capture:null, focus(){},
       setPointerCapture(id){this.capture=id;}, setAttribute(key,value){attrs[key]=value;},
       addEventListener(type,fn){handlers[type]=fn;}};
-    initDivider(workspace, divider, store); return divider;
+    initDivider(xssSplit, divider, store); return divider;
   }
   let divider = newDivider();
   const fire = (type, props={}) => divider.handlers[type]({type, button:0, pointerId:1, clientX:0, preventDefault(){}, ...props});
   const expectRatio = ratio => {
-    assert.equal(values.get('--workspace-left'), `${ratio}fr`);
-    assert.equal(values.get('--workspace-right'), `${100-ratio}fr`);
+    assert.equal(values.get('--xss-left'), `${ratio}fr`);
+    assert.equal(values.get('--xss-right'), `${100-ratio}fr`);
     assert.equal(divider.attrs['aria-valuenow'], String(ratio));
   };
-  expectRatio(59);assertions++;
+  expectRatio(46);assertions++;
   const priorContent = [el('request-view').textContent,el('response-headers').textContent,output.textContent];
   const priorCalls = calls.length;
-  fire('pointerdown',{clientX:590});fire('pointermove',{clientX:490});expectRatio(49);
+  fire('pointerdown',{clientX:460});fire('pointermove',{clientX:400});expectRatio(40);
   assert(classes.has('is-resizing'));assert.equal(divider.capture,1);assertions++;
-  fire('pointermove',{clientX:0,pointerId:2});expectRatio(49);assertions++;
-  fire('pointerup',{clientX:0});expectRatio(35);assert(!classes.has('is-resizing'));assertions++;
-  divider=newDivider();expectRatio(35);assertions++;
-  fire('keydown',{key:'ArrowRight'});expectRatio(40);assertions++;
-  fire('keydown',{key:'End'});expectRatio(65);assertions++;
-  fire('keydown',{key:'ArrowRight'});expectRatio(65);assertions++;
-  fire('dblclick');expectRatio(59);assertions++;
-  fire('pointerdown',{clientX:590});fire('pointermove',{clientX:600});fire('pointercancel');
-  expectRatio(60);assert(!classes.has('is-resizing'));assertions++;
-  divider.offsetWidth=0;fire('pointerdown');fire('pointermove',{clientX:-100});expectRatio(60);assertions++;
+  fire('pointermove',{clientX:0,pointerId:2});expectRatio(40);assertions++;
+  fire('pointerup',{clientX:0});expectRatio(34);assert(!classes.has('is-resizing'));assertions++;
+  divider=newDivider();expectRatio(34);assertions++;
+  fire('keydown',{key:'ArrowRight'});expectRatio(39);assertions++;
+  fire('keydown',{key:'End'});expectRatio(66);assertions++;
+  fire('keydown',{key:'ArrowRight'});expectRatio(66);assertions++;
+  fire('dblclick');expectRatio(46);assertions++;
+  fire('pointerdown',{clientX:460});fire('pointermove',{clientX:500});fire('pointercancel');
+  expectRatio(50);assert(!classes.has('is-resizing'));assertions++;
+  divider.offsetWidth=0;fire('pointerdown');fire('pointermove',{clientX:-100});expectRatio(50);assertions++;
   divider=newDivider({getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}});
-  expectRatio(59);fire('keydown',{key:'Home'});expectRatio(35);assertions++;
+  expectRatio(46);fire('keydown',{key:'Home'});expectRatio(34);assertions++;
   assert.deepEqual([el('request-view').textContent,el('response-headers').textContent,output.textContent],priorContent);
   assert.equal(calls.length,priorCalls);assertions++;
   // Full-width Inspector resize handles: each field is independently adjustable.
@@ -200,15 +200,18 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   assert.equal(inspRoot.dataset.inspector, 'visible'); assert.equal(inspStore.get('http-inspector-hidden'), '0'); assertions++;
   // Prefer header is accepted by client-side header validator.
   assert.equal(run('validateHeaders({"Prefer":"return=minimal"}).Prefer'), 'return=minimal'); assertions++;
-  // Raw HTTP wire-format toggle formats Request and Response headers with HTTP/1.1 start-lines.
-  status = 200; body = '{"items":[]}'; type = 'application/json';
-  await send('/api/research/items/');
+  // Raw HTTP wire-format toggle formats Request and Response headers with HTTP/1.1 CRLF start-lines and preserves safe queries.
+  status = 201; body = '{"id":1,"name":"demo","quantity":2}'; type = 'application/json';
+  await send('/api/research/items/?q=demo&token=secret123');
+  assert.equal(el('inspector-badge').textContent, '201');
   el('raw-http-toggle').checked = true;
   run('renderRequestView(); renderResponseBody();');
-  assert(el('request-view').textContent.includes('HTTP/1.1'));
-  assert(el('response-headers').textContent.startsWith('HTTP/1.1 200 OK'));
+  assert(el('request-view').textContent.includes('GET /api/research/items/?q=demo&token=%5BREDACTED%5D HTTP/1.1\r\n'));
+  assert(el('response-headers').textContent.startsWith('HTTP/1.1 201 Created\r\n'));
   el('raw-http-toggle').checked = false;
-  run('renderRequestView(); renderResponseBody();'); assertions++;
+  run('renderRequestView(); renderResponseBody();');
+  run('clearInspector("reset")');
+  assert.equal(el('inspector-badge').hidden, true); assertions++;
   // Floating resizable HTTP Inspector window: toggle open/close, maximize and corner drag resize.
   run(source.slice(source.indexOf('function initFloatingInspector('), source.lastIndexOf('initFloatingInspector(')));
   const initFloating = run('initFloatingInspector');
@@ -247,6 +250,6 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   assert.equal(navItems[0].active, true); assert.equal(navItems[1].active, false);
   assert.equal(navItems[0].attrs['aria-current'], 'page'); assertions++;
   context.document.querySelectorAll = prevQsa;
-  console.log(`PASS: ${assertions} frontend scenarios (requests, raw response, resize formatting, precision, workspace splitter, sidebar and active nav).`);
+  console.log(`PASS: ${assertions} frontend scenarios (requests, raw HTTP CRLF, resize formatting, precision, XSS split divider, sidebar and badge sync).`);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 

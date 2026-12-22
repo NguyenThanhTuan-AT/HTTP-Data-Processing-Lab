@@ -1,6 +1,6 @@
 # Hướng dẫn sử dụng
 
-Chọn nội dung thực nghiệm từ thanh điều hướng. Kéo thanh phân cách để thay đổi độ rộng hai vùng; nhấp đúp để trở về tỷ lệ mặc định. HTTP Inspector hiển thị mã trạng thái, request, response headers và response body. Tắt định dạng JSON để xem body nguyên văn.
+Chọn nội dung thực nghiệm từ thanh điều hướng bên trái (hỗ trợ thu gọn thành thanh icon). Mở cửa sổ nổi **HTTP Inspector** ở góc dưới bên phải để quan sát mã trạng thái, thời gian, số byte, khung bản tin **Raw HTTP** (chuẩn CRLF HTTP/1.1), response headers và response body. Kéo cạnh trái, cạnh trên hoặc góc trên-trái để thay đổi kích thước cửa sổ Inspector.
 
 ## Xử lý dữ liệu
 
@@ -57,7 +57,7 @@ Chọn danh tính và gửi tuần tự 8 yêu cầu. Với bộ đếm mới, 5
 
 ### Stored XSS
 
-Chọn DOM để đổi nội dung trong iframe, COOKIE để kiểm tra cookie phiên giả lập, HTTP Method để gọi API dữ liệu hoặc CUSTOM để kết hợp tối đa 20 hành vi. Lưu payload, chọn cùng Victim và HttpOnly mô phỏng rồi chạy **Có escape** và **Không escape**. Chỉ hành vi yêu cầu mới chạy; DOM/COOKIE riêng không phát sinh request API dữ liệu. HTTP có status thật, backend kiểm tra quyền: Guest chỉ GET, User không DELETE, Admin đủ quyền. Xem SQLite trước/sau, đối chiếu và HTTP Inspector; cookie/HttpOnly không phải cookie thật. Chi tiết: [Stored XSS](STORED_XSS.md).
+Chọn DOM để đổi nội dung trong iframe, COOKIE để kiểm tra cookie phiên theo cờ `HttpOnly`, HTTP Method để gọi API dữ liệu hoặc CUSTOM để kết hợp tối đa 20 hành vi. Bấm **Cài bình luận chứa mã độc**, chọn cùng Victim và cờ **Cookie HttpOnly** rồi bấm **Mở trang (Có escape)** và **Mở trang (Không escape)** (kéo thanh chia dọc ở giữa để chỉnh tỷ lệ hai màn hình Attacker | Victim). Chỉ hành vi yêu cầu mới chạy; DOM/COOKIE riêng không phát sinh request API dữ liệu. HTTP có status thật, backend kiểm tra quyền: Guest chỉ GET, User không DELETE, Admin đủ quyền. Bấm **Khôi phục mẫu** để đưa bảng `XssItem` về 3 bản ghi ban đầu. Chi tiết: [Stored XSS](STORED_XSS.md).
 
 ## Kết quả và nhật ký
 

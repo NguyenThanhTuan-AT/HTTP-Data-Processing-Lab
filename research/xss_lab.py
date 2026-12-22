@@ -282,12 +282,13 @@ def render_payload(request, pk):
     )
     if mode == 'vulnerable':
         call = f'lab.sequence({js_literal(ops)});' if method == 'CUSTOM' else f'lab.demo({js_literal(method)},{js_literal(ops[0]["params"])});'
+        # Vulnerable mode deliberately omits Output Encoding and does NOT attach a server CSP nonce to injected script.
         comment_body = (
             target_html
             + '<div class="comment">'
             '<p class="author"><strong>attacker_demo</strong> bình luận (không escape HTML):</p>'
             '<div id="xss-visual" class="banner banner-vuln">Đang thực thi kịch bản nhúng...</div>'
-            f'<script nonce="{nonce}">{call}</script>'
+            f'<script>{call}</script>'
             '</div>'
         )
     else:
@@ -324,12 +325,24 @@ def render_payload(request, pk):
     )
     html_doc = '<!doctype html><meta charset="utf-8">' + style + '<body>' + header_html + bootstrap + comment_body + report
     response = HttpResponse(html_doc)
+    script_policy = "'unsafe-inline'" if mode == 'vulnerable' else f"'nonce-{nonce}'"
     response['Content-Security-Policy'] = (
-        f"sandbox allow-scripts; default-src 'none'; script-src 'nonce-{nonce}'; "
+        f"sandbox allow-scripts; default-src 'none'; script-src {script_policy}; "
         f"style-src 'nonce-{nonce}'; connect-src 'none'; form-action 'none'; "
         "base-uri 'none'; frame-ancestors 'self'"
     )
     response['Referrer-Policy'] = 'no-referrer'
+    if profile['cookie']:
+        cookie_val = profile['cookie'].split('=', 1)[-1]
+        response.set_cookie(
+            'lab_xss_session',
+            cookie_val,
+            httponly=httponly,
+            samesite='Strict',
+            path='/api/research/xss/render/',
+        )
+    else:
+        response.delete_cookie('lab_xss_session', path='/api/research/xss/render/')
     return response
 
 

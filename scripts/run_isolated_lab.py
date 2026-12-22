@@ -32,11 +32,6 @@ class IsolatedMarker:
 settings.MIDDLEWARE = ['__main__.IsolatedMarker', *settings.MIDDLEWARE]
 import django
 django.setup()
-# Fixed redirect fixture exists only in this isolated process, never production URLs.
-from django.http import HttpResponseRedirect
-from django.urls import path
-from research.urls import urlpatterns
-urlpatterns.insert(0, path('api/research/verification-redirect/', lambda request: HttpResponseRedirect('/api/hhhh/i')))
 from django.core.management import call_command
 print(f'ISOLATED DATABASE: {db}', flush=True)
 call_command('migrate', interactive=False, verbosity=0)

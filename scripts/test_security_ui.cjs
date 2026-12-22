@@ -14,14 +14,15 @@ const tabs=['auth','rate'].map(key=>{const e=new Element('tab-'+key);e.dataset.s
 const xssViews=['summary','history'].map(key=>{const e=new Element('xss-tab-'+key);e.dataset.xssView=key;return e}),xssPanels=xssViews.map(e=>{const p=new Element('xss-panel-'+e.dataset.xssView);p.dataset.xssPanel=e.dataset.xssView;return p});
 const timers=new Map(),messages=new Set(),requests=[];let refreshes=0;const items=[{id:1,name:"Laptop",quantity:10}];const sample={id:1,method:"PATCH",source:'<script>lab.demo("PATCH", {"id":1,"quantity":1});</script>',ops:[{method:"PATCH",params:{id:1,quantity:1}}]};
 const sandbox={console,URL,URLSearchParams,Date,JSON,Number,Math,Object,String,performance,crypto:require("node:crypto").webcrypto,
- $:get,api:'/api/research/',results:[],inspectorResponse:null,
+ $:get,api:'/api/research/',results:[],inspectorResponse:null,inspectorRequest:null,
+ updateInspectorBadge(st){const b=get('inspector-badge');b.hidden=!st;b.textContent=st?String(st):'';},
  document:{querySelectorAll(selector){if(selector==='[data-security-tab]')return tabs;if(selector==='[data-security-panel]')return panels;if(selector==='[data-xss-view]')return xssViews;if(selector==='[data-xss-panel]')return xssPanels;if(selector==='[data-page="tn04"]')return [get('sidebar-tn04')];if(selector==='[data-page="xss-lab"]')return [get('sidebar-xss')];if(selector==='[data-xss-method]')return [];return tabs;},querySelector(selector){if(selector.includes('data-page'))return get('sidebar-tn04');return tabs.find(e=>selector.includes(e.dataset.securityTab));},createElement:()=>new Element('new')},
  window:{addEventListener:(t,fn)=>messages.add(fn),removeEventListener:(t,fn)=>messages.delete(fn)},
  setTimeout(fn,ms){const key=timers.size+1;timers.set(key,{fn,ms});return key},clearTimeout:id=>timers.delete(id),
  clearInspector(note){sandbox.inspectorResponse=null;get('metrics').textContent=note},renderResponseBody(){get('response-body').textContent=sandbox.inspectorResponse?.text||''},resizeJSONDisplay(){},refreshEvents:async()=>{refreshes++},
  send:async(method,path,body,headers)=>{requests.push({method,path,body,headers});const token=headers?.Authorization===undefined?undefined:new Headers({Authorization:headers.Authorization}).get("Authorization");let status=200,data={};if(path.endsWith('probe/'))status=(token==='Bearer lab-writer'||token==='Basic bGFiLXdyaXRlcjpkZW1v')?200:(token==='Bearer lab-reader'||token==='Basic bGFiLXJlYWRlcjpkZW1v')?403:401;else if(path.endsWith('rate/')){status=429;data={detail:'limited'}}else if(path.endsWith('payloads/')){if(method==='POST'){status=201;data=sample}else data={payloads:[],items:JSON.parse(JSON.stringify(items))}}else if(path.endsWith('data/')){if(method!=='GET'&&!token)status=401;else if(method==='DELETE'&&token==='Bearer xss-user-demo')status=403;else if(method==='PATCH')items[0].quantity=JSON.parse(body).quantity;data={items:JSON.parse(JSON.stringify(items))}}const text=JSON.stringify(data);sandbox.inspectorResponse={text,status};get('metrics').textContent=String(status);return {status,text,data,headers:{'retry-after':'60'},latency_ms:1,size_bytes:text.length};}
 };
-get('auth-case').value='missing';get('rate-identity').value='lab-reader';get('rate-count').value='8';get('security-message').value='test';
+get('auth-case').value='missing';get('rate-identity').value='lab-reader';get('rate-count').value='8';
 const context=vm.createContext(sandbox);vm.runInContext(fs.readFileSync('research/static/security.js','utf8'),context);
 const run=code=>vm.runInContext(code,context);const settle=async()=>{for(let i=0;i<50;i++)await Promise.resolve()};
 let checks=0;function check(fn){fn();checks++}
@@ -39,7 +40,10 @@ let checks=0;function check(fn){fn();checks++}
  check(()=>assert.ok(sandbox.results.filter(r=>r.case.startsWith('Rate')).every(r=>r.passed===null&&r.actual===429)));
  check(()=>assert.ok(sandbox.results.at(-1).note.includes('Retry-After=60')));
  run("selectSecurityTab('auth')");check(()=>assert.equal(get('metrics').textContent,'200'));
+ check(()=>assert.equal(get('inspector-badge').textContent,'200'));
  check(()=>assert.equal(run('securityStates.auth.rows.length'),6));
+ run('restoreSecurityInspector(securityStates.auth.rows[2].snapshot)');
+ check(()=>assert.equal(get('inspector-badge').textContent,'403'));
  run("selectSecurityTab('xss')");await settle();check(()=>assert.equal(requests.at(-1).path,'/api/research/xss/payloads/'));
  get('xss-form').fire('submit');await settle();check(()=>assert.equal(requests.at(-1).path,'/api/research/xss/payloads/'));
  check(()=>assert.equal(run('xssSelected.id'),1));

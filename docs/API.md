@@ -24,9 +24,9 @@ Các đường dẫn dưới đây tương đối so với `/api/research/`.
 | `items/ID/` | GET | ID | 200, 404 |
 | `items/ID/` | PUT, PATCH | name, quantity | 200, 400, 404 |
 | `items/ID/` | DELETE | ID (`?no_content=1` hoặc `Prefer: return=minimal` → 204) | 200, 204, 404 |
-| `dataset/` | GET | count, name, quantity, representation, encoding (+ If-None-Match) | 200, 304, 400 |
-| `probe/` | GET | Authorization (`Bearer` hoặc `Basic` giả) | 200, 401, 403 |
-| `rate/` | GET | Authorization | 200, 401, 429 |
+| `dataset/` | GET | count, name, quantity, representation, encoding (`identity`\|`gzip`\|`auto`, thương lượng `Accept-Encoding` khi để trống) (+ `If-None-Match`) | 200, 304, 400 |
+| `probe/` | GET | Authorization (`Bearer` hoặc `Basic` giả; 401 trả kèm `WWW-Authenticate`) | 200, 401, 403 |
+| `rate/` | GET | Authorization (`Bearer` hoặc `Basic` giả; 401 trả kèm `WWW-Authenticate`, 429 trả `Retry-After` theo TTL) | 200, 401, 429 |
 | `xss/payloads/` | GET, POST | source (POST) | 200, 201, 400, 409 |
 | `xss/render/ID/` | GET | mode, run, viewer (tùy chọn), httponly (0\|1) | 200, 400, 404 |
 | `xss/data/` | GET | id tùy chọn | 200, 400, 404 |
@@ -38,7 +38,7 @@ Các đường dẫn dưới đây tương đối so với `/api/research/`.
 | `xss/render/` | GET | mode | 200, 400, 404 |
 | `events/` | GET | export=csv tùy chọn | 200 |
 
-Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content-Type: application/json`; middleware `GzipJsonRequestMiddleware` tự động giải nén các yêu cầu JSON gửi kèm `Content-Encoding: gzip` (trả `400` nếu gói nén lỗi, `413` nếu kích thước sau giải nén vượt giới hạn, và gắn header `X-Lab-Request-Decompressed`). Method không được hỗ trợ trả 405; media type sai có thể trả 415.
+Yêu cầu ghi cần header `X-Lab-Request: research`. JSON sử dụng `Content-Type: application/json`; middleware `GzipJsonRequestMiddleware` giải nén theo từng khối 4 KB từ stream đối với các yêu cầu JSON gửi kèm `Content-Encoding: gzip` (trả `400` nếu gói nén lỗi, `413` nếu kích thước vượt giới hạn, và gắn header `X-Lab-Request-Decompressed`). Method không được hỗ trợ trả 405; media type sai trả 415.
 
 ## Quy tắc dữ liệu
 

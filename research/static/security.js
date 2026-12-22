@@ -4,10 +4,14 @@ const securityStates=Object.fromEntries(['auth','rate','xss'].map(key=>[key,{row
 let securityTab='auth',securityBusy=false;
 const authCases={missing:['Thiếu xác thực','',401],invalid:['Sai xác thực','Bearer invalid',401],reader:['Reader thiếu quyền','Bearer lab-reader',403],writer:['Writer đủ quyền','Bearer lab-writer',200]};
 const authExtraCases={basic_reader:['Basic Auth · Reader thiếu quyền','Basic bGFiLXJlYWRlcjpkZW1v',403],basic_writer:['Basic Auth · Writer đủ quyền','Basic bGFiLXdyaXRlcjpkZW1v',200]};
-function captureSecurityInspector(){return {response:inspectorResponse,fields:['metrics','request-view','response-headers','response-note'].map(id=>[id,$(id).textContent])};}
+function captureSecurityInspector(){return {request:inspectorRequest,response:inspectorResponse,fields:['metrics','request-view','response-headers','response-note'].map(id=>[id,$(id).textContent])};}
 function restoreSecurityInspector(snapshot){
   if(!snapshot){clearInspector('Chưa gửi yêu cầu trong tab này.');return;}
-  snapshot.fields.forEach(([id,value])=>{$(id).textContent=value;});inspectorResponse=snapshot.response;renderResponseBody();resizeJSONDisplay($('request-view'));
+  snapshot.fields.forEach(([id,value])=>{$(id).textContent=value;});
+  inspectorRequest=snapshot.request||null;
+  inspectorResponse=snapshot.response;
+  if(typeof updateInspectorBadge==='function')updateInspectorBadge(snapshot.response?.status||null);
+  renderResponseBody();resizeJSONDisplay($('request-view'));
 }
 function openXssPage(){
   if(securityBusy)return;
@@ -164,6 +168,17 @@ function setAttackerLoot(badgeText, kind, message){
   if(badge){badge.textContent=badgeText;badge.className='xss-selected-pill'+(kind?' '+kind:'');}
   if(log)log.textContent=message;
 }
+function updateVictimUrl(row, mode='') {
+  const bar = $('victim-url');
+  if (!bar) return;
+  if (!row) {
+    bar.textContent = '/api/research/xss/render/{id}/ · Khung bình luận cô lập (sandbox)';
+    return;
+  }
+  const {viewer, httponly} = xssSessionParams();
+  const modePart = mode ? `mode=${mode}&` : '';
+  bar.textContent = `${api}xss/render/${row.id}/?${modePart}viewer=${viewer}&httponly=${httponly}`;
+}
 function xssSelect(row,loadEditor=false){
   xssSelected=row||null;$('xss-selected').textContent=row?'Payload đang cài: #'+row.id+' · '+row.method:'Chưa có payload được chọn';
   if(loadEditor&&row){xssChooseMethod(row.method);$('xss-source').value=row.source;$('xss-save-status').textContent='Đang xem payload #'+row.id;}
@@ -171,6 +186,7 @@ function xssSelect(row,loadEditor=false){
   if($('xss-placeholder'))$('xss-placeholder').hidden=false;
   $('xss-snapshot-details').hidden=true;
   $('xss-verdict').textContent='';
+  updateVictimUrl(row);
   if(row)setAttackerLoot('Đã cài #'+row.id,'',`Payload #${row.id} (${row.method}) đang lưu trong SQLite.`);
   xssDrawSaved();xssDrawCompare();syncXssControls();
 }
@@ -210,6 +226,7 @@ function xssContextChanged(){
     victim_demo:'victim_demo: GET, POST, PUT, PATCH · DELETE → 403',
     lab_admin:'lab_admin: GET, POST, PUT, PATCH, DELETE'
   })[viewer];
+  updateVictimUrl(xssSelected);
   xssDrawCompare();
   $('xss-frame').hidden=true;
   if($('xss-placeholder'))$('xss-placeholder').hidden=false;
@@ -293,6 +310,7 @@ function xssTrackData(items,op,response){
 async function runXss(mode){
   if(!xssSelected)return;
   const row=xssSelected; xssLastMode=mode;
+  updateVictimUrl(row, mode);
   const httpOps=row.ops.filter(op=>xssHttpMethods.includes(op.method)&&!Object.hasOwn(op,'action'));
   const hasDOM=row.ops.some(op=>op.action==='DOM'),hasCookie=row.ops.some(op=>op.action==='COOKIE');
   $('xss-verdict').textContent='Đang tải môi trường thực thi cô lập…';

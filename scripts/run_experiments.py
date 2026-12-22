@@ -46,7 +46,7 @@ rows = []
 
 
 def call(group, case, method, path, expected, body=None, headers=None, check=None):
-    hdr = {'Content-Type': 'application/json', 'X-Lab-Request': 'research', 'Accept-Encoding': 'identity'}
+    hdr = {'Content-Type': 'application/json', 'X-Lab-Request': 'research', 'Accept-Encoding': 'gzip, identity'}
     hdr.update(headers or {})
     payload = body if isinstance(body, bytes) else (body.encode() if isinstance(body, str) else (json.dumps(body).encode() if body is not None else None))
     start = time.perf_counter()
@@ -139,6 +139,18 @@ def tn03():
             saved = (1 - len(r['raw']) / len(r['decoded'])) * 100
             rows[-1]['passed'] &= valid
             rows[-1]['note'] = f'saved={saved:.2f}%; sha256(decoded)={hashlib.sha256(r["decoded"]).hexdigest()}; content-type={r["headers"].get("Content-Type")}; content-encoding={r["headers"].get("Content-Encoding", "identity")}'
+    # Small 1-row payload boundary: GZip >=18-byte RFC 1952 header+trailer overhead makes compressed size larger than raw.
+    small_plain = call('TN03', 'small 1-row json/identity', 'GET', 'dataset/?count=1&name=A&quantity=1&representation=json&encoding=identity', 200)
+    small_gzip = call('TN03', 'small 1-row json/gzip overhead', 'GET', 'dataset/?count=1&name=A&quantity=1&representation=json&encoding=gzip', 200,
+                      check=lambda r: len(r['raw']) > len(small_plain['raw']) and r['decoded'] == small_plain['decoded'])
+    rows[-1]['note'] = f'raw_plain={len(small_plain["raw"])}B -> gzip={len(small_gzip["raw"])}B (RFC 1952 framing overhead)'
+    # Standard RFC 9110 Accept-Encoding negotiation when encoding param is omitted.
+    call('TN03', 'accept-encoding gzip negotiation', 'GET', f'dataset/?{config}&representation=json', 200,
+         headers={'Accept-Encoding': 'gzip'},
+         check=lambda r: r['headers'].get('Content-Encoding') == 'gzip' and r['raw'].startswith(b'\x1f\x8b'))
+    call('TN03', 'accept-encoding identity negotiation', 'GET', f'dataset/?{config}&representation=json', 200,
+         headers={'Accept-Encoding': 'identity'},
+         check=lambda r: 'Content-Encoding' not in r['headers'])
     # ETag / If-None-Match -> 304 Not Modified
     first = call('TN03', 'etag miss 200', 'GET', f'dataset/?{config}&representation=json&encoding=identity', 200,
                  check=lambda r: bool(r['headers'].get('ETag')))
@@ -161,7 +173,10 @@ def tn03():
 
 def tn04():
     for name, token, expected in [('missing', None, 401), ('invalid', 'invalid', 401), ('reader', 'lab-reader', 403), ('writer', 'lab-writer', 200)]:
-        call('TN04', name, 'GET', 'probe/', expected, headers={'Authorization': 'Bearer ' + token} if token else {})
+        call('TN04', name, 'GET', 'probe/', expected, headers={'Authorization': 'Bearer ' + token} if token else {},
+             check=(lambda r: 'Bearer' in r['headers'].get('WWW-Authenticate', '')) if expected == 401 else None)
+    call('TN04', 'rate unauthenticated 401', 'GET', 'rate/', 401, headers={},
+         check=lambda r: 'Bearer' in r['headers'].get('WWW-Authenticate', ''))
     for name, cred, expected in [('basic reader', 'lab-reader:demo', 403), ('basic writer', 'lab-writer:demo', 200), ('basic bad', 'nobody:wrong', 401)]:
         encoded = base64.b64encode(cred.encode('utf-8')).decode('ascii')
         call('TN04', name, 'GET', 'probe/', expected, headers={'Authorization': 'Basic ' + encoded})

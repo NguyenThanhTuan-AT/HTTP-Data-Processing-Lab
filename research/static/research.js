@@ -71,16 +71,28 @@ function updateInspectorBadge(status) {
   badge.textContent = String(status);
   badge.className = 'inspector-badge ' + (status < 300 ? 'status-ok' : status < 400 ? 'status-warn' : 'status-err');
 }
+function redactQueryString(search) {
+  if (!search) return '';
+  const params = new URLSearchParams(search);
+  let hasAny = false;
+  for (const [k] of params.entries()) {
+    hasAny = true;
+    if (/^(token|key|secret|password|auth|authorization|session|cookie|api[_-]?key)$/i.test(k)) {
+      params.set(k, '[REDACTED]');
+    }
+  }
+  return hasAny ? '?' + params.toString() : '';
+}
 function renderRequestView() {
   if (!inspectorRequest) return;
   const rawMode = Boolean($('raw-http-toggle')?.checked);
-  if ($('request-view-title')) $('request-view-title').textContent = rawMode ? 'Request đã gửi · Raw HTTP/1.1' : 'Request đã gửi';
+  if ($('request-view-title')) $('request-view-title').textContent = rawMode ? 'Request đã gửi · Khung HTTP/1.1 (tái dựng từ Fetch)' : 'Request đã gửi';
   if (rawMode) {
-    const reqTarget = inspectorRequest.path + (inspectorRequest.query ? '?[redacted]' : '');
-    const host = (typeof location !== 'undefined' && location.host) ? location.host : '127.0.0.1:8000';
+    const reqTarget = inspectorRequest.path + redactQueryString(inspectorRequest.query);
+    const host = (typeof location !== 'undefined' && location.host) ? location.host : '127.0.0.1:8133';
     const hdrLines = [`Host: ${host}`, ...Object.entries(inspectorRequest.headers_configured || {}).map(([k, v]) => `${k}: ${v}`)];
-    const bodyText = inspectorRequest.body !== null && inspectorRequest.body !== undefined ? '\n\n' + inspectorRequest.body : '';
-    $('request-view').textContent = `${inspectorRequest.method} ${reqTarget} HTTP/1.1\n${hdrLines.join('\n')}${bodyText}`;
+    const bodyText = inspectorRequest.body !== null && inspectorRequest.body !== undefined ? '\r\n\r\n' + inspectorRequest.body : '\r\n\r\n';
+    $('request-view').textContent = `${inspectorRequest.method} ${reqTarget} HTTP/1.1\r\n${hdrLines.join('\r\n')}${bodyText}`;
   } else {
     $('request-view').textContent = inspectorRequest.structuredJson;
     resizeJSONDisplay($('request-view'));
@@ -89,10 +101,11 @@ function renderRequestView() {
 function renderResponseHeaders() {
   if (!inspectorResponse || !inspectorResponse.headers) return;
   const rawMode = Boolean($('raw-http-toggle')?.checked);
-  const lines = Object.entries(inspectorResponse.headers).map(([key, value]) => `${key}: ${value}`).join('\n');
+  const sep = rawMode ? '\r\n' : '\n';
+  const lines = Object.entries(inspectorResponse.headers).map(([key, value]) => `${key}: ${value}`).join(sep);
   if (rawMode) {
     const reason = httpReason[inspectorResponse.status] || '';
-    $('response-headers').textContent = `HTTP/1.1 ${inspectorResponse.status}${reason ? ' ' + reason : ''}\n${lines}`;
+    $('response-headers').textContent = `HTTP/1.1 ${inspectorResponse.status}${reason ? ' ' + reason : ''}\r\n${lines}`;
   } else {
     $('response-headers').textContent = lines;
   }
@@ -100,7 +113,7 @@ function renderResponseHeaders() {
 function renderResponseBody() {
   if (!inspectorResponse) return;
   renderResponseHeaders();
-  const {text, status, size, contentType, method, path} = inspectorResponse;
+  const {text, status, size, contentType, method, path, headers} = inspectorResponse;
   const protectedText = text;
   let displayed = protectedText;
   let formatted = false;
@@ -109,7 +122,11 @@ function renderResponseBody() {
   }
   $('response-body-title').textContent = formatted ? 'Response body · JSON dễ đọc' : 'Response body nguyên văn';
   $('response-body').textContent = displayed;
-  $('response-note').textContent = !size ? 'Body rỗng.' : '';
+  const enc = headers?.['content-encoding'];
+  const wireLen = headers?.['content-length'];
+  $('response-note').textContent = !size
+    ? 'Body rỗng.'
+    : (enc === 'gzip' && wireLen ? `Fetch đã tự giải nén body (${size} B); trên đường truyền là ${wireLen} B GZip.` : '');
 }
 $('pretty-json').addEventListener('change', renderResponseBody);
 $('raw-http-toggle')?.addEventListener('change', () => { renderRequestView(); renderResponseBody(); });
@@ -254,6 +271,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 function clearInspector(message) {
   inspectorResponse = null;
   inspectorRequest = null;
+  updateInspectorBadge(null);
   $('metrics').textContent = message;
   $('request-view').textContent = 'Không có request HTTP mới được xác nhận.';
   $('response-headers').textContent = '';
@@ -303,8 +321,8 @@ async function send(method,path,body=null,headers={}) {
   const text=new TextDecoder().decode(bytes);
   let data;try{data=JSON.parse(text);}catch{data=null;}
   if(target.pathname.startsWith(api+'items/') && response.ok) {
-    if(data && Number.isInteger(data.id)) itemId=data.id;
-    else if(Array.isArray(data?.items) && data.items.length) itemId=data.items[0].id;
+    if(data && Number.isSafeInteger(data.id)) itemId=data.id;
+    else if(Array.isArray(data?.items) && data.items.length && Number.isSafeInteger(data.items[0].id)) itemId=data.items[0].id;
     if(method==='DELETE' && target.pathname===`${api}items/${itemId}/`) itemId=null;
   }
   const rh=Object.fromEntries(response.headers.entries());
@@ -418,6 +436,7 @@ $('json-form').addEventListener('submit',async e=>{
     const after=(await send('GET',api+'items/')).data.items;
     snapshot.forEach(([id,text])=>{$(id).textContent=text;});
     inspectorResponse = postResponse;
+    updateInspectorBadge(postResponse?.status || null);
     renderResponseBody();
     const unchanged=JSON.stringify(before)===JSON.stringify(after);
     $('json-verdict').textContent=`Đối chiếu Item: ${before.length} → ${after.length}; ${unchanged?'không thay đổi':'có thay đổi'}.`;
@@ -737,59 +756,6 @@ $('theme').addEventListener('click',()=>{
 });
 document.documentElement.dataset.theme=localStorage.getItem('http-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 syncThemeButton();
-
-// One layout preference shared by every experiment, independent of HTTP data.
-function initWorkspaceDivider(workspace, divider, storage) {
-  if (!workspace || !divider) return;
-  const key = 'http-workspace-left-ratio';
-  const initial = 59, min = 35, max = 65;
-  let ratio = initial, drag = null;
-  function setRatio(value, persist = false) {
-    ratio = Math.round(Math.max(min, Math.min(max, Number.isFinite(value) ? value : initial)));
-    workspace.style.setProperty('--workspace-left', `${ratio}fr`);
-    workspace.style.setProperty('--workspace-right', `${100 - ratio}fr`);
-    divider.setAttribute('aria-valuenow', String(ratio));
-    divider.setAttribute('aria-valuetext', `Trái ${ratio}%, phải ${100 - ratio}%`);
-    if (persist) {
-      try { storage.setItem(key, String(ratio)); } catch { /* Layout still works without storage. */ }
-    }
-  }
-  let saved = initial;
-  try { saved = Number.parseFloat(storage.getItem(key)); } catch { /* Use default. */ }
-  setRatio(saved);
-
-  divider.addEventListener('pointerdown', event => {
-    const width = workspace.clientWidth - divider.offsetWidth;
-    if (event.button !== 0 || drag || !divider.offsetWidth || width <= 0) return;
-    event.preventDefault();
-    divider.focus({preventScroll: true});
-    divider.setPointerCapture(event.pointerId);
-    drag = {id: event.pointerId, x: event.clientX, ratio, width};
-    workspace.classList.add('is-resizing');
-  });
-  function move(event) {
-    if (!drag || event.pointerId !== drag.id) return;
-    setRatio(drag.ratio + (event.clientX - drag.x) / drag.width * 100);
-  }
-  function finish(event) {
-    if (!drag || event.pointerId !== drag.id) return;
-    if (event.type === 'pointerup') move(event);
-    drag = null;
-    workspace.classList.remove('is-resizing');
-    setRatio(ratio, true);
-  }
-  divider.addEventListener('pointermove', move);
-  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => divider.addEventListener(type, finish));
-  divider.addEventListener('dblclick', () => setRatio(initial, true));
-  divider.addEventListener('keydown', event => {
-    const step = event.shiftKey ? 10 : 5;
-    const next = {ArrowLeft: ratio - step, ArrowRight: ratio + step, Home: min, End: max, Enter: initial};
-    if (!Object.hasOwn(next, event.key)) return;
-    event.preventDefault();
-    setRatio(next[event.key], true);
-  });
-}
-initWorkspaceDivider($('lab-workspace'), $('workspace-divider'), localStorage);
 
 // Full-width vertical resize handles, separate from the code and its scrollbar.
 function initInspectorResize(field, handle) {

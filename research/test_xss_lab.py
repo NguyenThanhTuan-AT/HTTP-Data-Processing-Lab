@@ -85,9 +85,13 @@ class StoredXssV2Tests(TestCase):
         self.assertEqual(vuln_off.status_code, 200)
         self.assertEqual(self.client.get(self.base + 'payloads/').json()['payloads'][0]['ops'], [{'action': 'COOKIE', 'params': {}}])
         self.assertIn("style-src 'nonce-", vuln_off['Content-Security-Policy'])
+        self.assertIn("script-src 'unsafe-inline'", vuln_off['Content-Security-Policy'])
+        self.assertIn(b'<script>lab.demo("COOKIE"', vuln_off.content)
+        self.assertFalse(vuln_off.cookies['lab_xss_session']['httponly'])
         self.assertIn(b'sessionid=victim_demo_7f9a2c4e', vuln_off.content)
         vuln_on = self.client.get(f'{self.base}render/{pk}/?mode=vulnerable&run=1234567890123456&viewer=lab_admin&httponly=1')
         self.assertEqual(vuln_on.status_code, 200)
+        self.assertTrue(vuln_on.cookies['lab_xss_session']['httponly'])
         self.assertNotIn(b'sessionid=lab_admin_9b1e4d08', vuln_on.content)
         self.assertIn(b'HttpOnly: B', vuln_on.content)
         guest_vuln = self.client.get(f'{self.base}render/{pk}/?mode=vulnerable&run=1234567890123456&viewer=guest&httponly=0')
@@ -99,6 +103,7 @@ class StoredXssV2Tests(TestCase):
         self.assertEqual(guest.status_code, 200)
         self.assertIn(b'&lt;script&gt;', guest.content)
         escaped_user = self.client.get(f'{self.base}render/{pk}/?mode=escaped&run=1234567890123456&viewer=victim_demo&httponly=0')
+        self.assertIn("script-src 'nonce-", escaped_user['Content-Security-Policy'])
         self.assertNotIn(b'sessionid=victim_demo_7f9a2c4e', escaped_user.content)
         self.assertEqual(XssItem.objects.count(), 3)
         for bad_query in ('viewer=root&httponly=0', 'viewer=victim_demo&httponly=2'):
@@ -206,7 +211,7 @@ for(const f of JSON.parse(fs.readFileSync(0,"utf8"))){
     get cookie(){throw Error("Real cookie read is forbidden")}};
   const context=vm.createContext({document,parent:{postMessage(data){message=JSON.parse(JSON.stringify(data))}},
     fetch(){throw Error("Network from iframe forbidden")}});
-  for(const match of f.html.matchAll(/<script nonce="[^"]+">([\s\S]*?)<\/script>/g))vm.runInContext(match[1],context);
+  for(const match of f.html.matchAll(/<script(?:\s+nonce="[^"]+")?>([\s\S]*?)<\/script>/g))vm.runInContext(match[1],context);
   assert(message);assert.equal(target.textContent,f.target);assert.deepEqual(message.local,f.local);
   assert.deepEqual(message.ops,f.ops);assert.equal(message.executed,f.ops!==null);
   assert.equal(message.viewer,f.viewer);assert.equal(message.httponly,f.httponly);

@@ -8,6 +8,25 @@ from django.http import JsonResponse
 from .models import Event
 
 DEFAULT_GZIP_MAX_DECOMPRESSED_BYTES = 16384
+GZIP_STREAM_CHUNK_BYTES = 4096
+
+
+class _BoundedCompressedStream:
+    """Read compressed request bytes from WSGI stream in chunks with a hard ceiling."""
+
+    def __init__(self, stream, max_compressed_bytes):
+        self._stream = stream
+        self._limit = max_compressed_bytes
+        self.total_read = 0
+
+    def read(self, size=-1):
+        step = GZIP_STREAM_CHUNK_BYTES if size is None or size < 0 else min(size, GZIP_STREAM_CHUNK_BYTES)
+        data = self._stream.read(step)
+        if data:
+            self.total_read += len(data)
+            if self.total_read > self._limit:
+                raise OverflowError('Compressed payload exceeds limit.')
+        return data
 
 
 def _is_json_content_type(content_type):
@@ -21,7 +40,7 @@ def _is_gzip_encoding(content_encoding):
 
 
 class GzipJsonRequestMiddleware:
-    """Decompress Content-Encoding: gzip on JSON requests with a strict upper bound."""
+    """Stream-decompress Content-Encoding: gzip on JSON requests in 4 KB chunks with a strict upper bound."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -35,12 +54,35 @@ class GzipJsonRequestMiddleware:
             return int(upload_limit)
         return DEFAULT_GZIP_MAX_DECOMPRESSED_BYTES
 
-    def _decompress_safely(self, raw_body, max_bytes):
+    def _open_request_stream(self, request, max_compressed_bytes):
+        if not getattr(request, '_read_started', False) and hasattr(request, '_stream') and request._stream is not None:
+            request._read_started = True
+            return _BoundedCompressedStream(request._stream, max_compressed_bytes)
+        raw_body = request.body
+        if len(raw_body) > max_compressed_bytes:
+            raise OverflowError('Compressed payload exceeds limit.')
+        return _BoundedCompressedStream(io.BytesIO(raw_body), max_compressed_bytes)
+
+    def _decompress_safely(self, compressed_stream, max_bytes):
         chunks = []
         total = 0
-        with gzip.GzipFile(fileobj=io.BytesIO(raw_body), mode='rb') as gz:
+        # Always read at least one small chunk so empty gzip streams still validate headers/CRC.
+        first = compressed_stream.read(GZIP_STREAM_CHUNK_BYTES)
+        if not first:
+            return None
+        chained = io.BytesIO(first)
+
+        class _ChainedReader:
+            def read(self, size=-1):
+                part = chained.read(size)
+                if part:
+                    return part
+                return compressed_stream.read(size)
+
+        with gzip.GzipFile(fileobj=_ChainedReader(), mode='rb') as gz:
             while True:
-                chunk = gz.read(min(65536, max_bytes - total + 1))
+                read_len = min(GZIP_STREAM_CHUNK_BYTES, max_bytes - total + 1)
+                chunk = gz.read(read_len)
                 if not chunk:
                     break
                 total += len(chunk)
@@ -53,18 +95,20 @@ class GzipJsonRequestMiddleware:
         content_encoding = request.META.get('HTTP_CONTENT_ENCODING', '')
         decompressed_size = None
         if _is_gzip_encoding(content_encoding) and _is_json_content_type(request.content_type):
-            raw_body = request.body
-            if raw_body:
-                max_bytes = self._max_bytes()
-                try:
-                    decompressed = self._decompress_safely(raw_body, max_bytes)
-                except OverflowError:
-                    return JsonResponse(
-                        {'detail': 'Kích thước dữ liệu JSON sau khi giải nén gzip vượt quá giới hạn cho phép.'},
-                        status=413,
-                    )
-                except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
-                    return JsonResponse({'detail': 'Dữ liệu nén gzip không hợp lệ.'}, status=400)
+            max_bytes = self._max_bytes()
+            # GZip header+trailer adds >=18 bytes even on tiny uncompressible inputs.
+            max_compressed_bytes = max_bytes + 1024
+            try:
+                stream = self._open_request_stream(request, max_compressed_bytes)
+                decompressed = self._decompress_safely(stream, max_bytes)
+            except OverflowError:
+                return JsonResponse(
+                    {'detail': 'Kích thước dữ liệu JSON sau khi giải nén gzip vượt quá giới hạn cho phép.'},
+                    status=413,
+                )
+            except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
+                return JsonResponse({'detail': 'Dữ liệu nén gzip không hợp lệ.'}, status=400)
+            if decompressed is not None:
                 decompressed_size = len(decompressed)
                 request._body = decompressed
                 request._stream = io.BytesIO(decompressed)

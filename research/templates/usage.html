@@ -2,72 +2,70 @@
 <h1>Hướng dẫn sử dụng</h1>
 <div class="guide-content">
 <details class="guide-card" open>
-<summary>Bắt đầu và đọc HTTP Inspector</summary>
+<summary>Bắt đầu và đọc cửa sổ nổi HTTP Inspector</summary>
 <ol>
-<li>Chọn thực nghiệm ở thanh bên, chỉnh đầu vào và bấm nút gửi hoặc đo.</li>
-<li>Đọc Method, status, thời gian và số byte tại Inspector. Request hiển thị thông tin do Lab cấu hình; Response headers và Response body phản ánh phản hồi nhận được.</li>
-<li>Kéo thanh dọc giữa hai khung để ưu tiên vùng thao tác hoặc Inspector; nhấp đúp để về tỷ lệ mặc định. Cuộn trong từng ô để xem nội dung dài.</li>
-<li>Bật/tắt Định dạng JSON dễ đọc để chuyển giữa body đã định dạng và nguyên văn. Trình duyệt tự giải nén GZip trước khi hiển thị body.</li>
-<li>Xem Kết quả và nhật ký; xuất CSV trước khi tải lại trang nếu cần giữ kết quả của phiên.</li>
+<li>Chọn thực nghiệm ở thanh điều hướng bên trái (có thể thu gọn thành thanh icon), chỉnh đầu vào và bấm nút gửi hoặc đo.</li>
+<li>Mở cửa sổ nổi <strong>HTTP Inspector</strong> bằng nút góc dưới bên phải (kèm nhãn mã trạng thái HTTP mới nhất) hoặc nút ở chân thanh bên; kéo cạnh trái, cạnh trên hoặc góc trên-trái để thay đổi kích thước cửa sổ, kéo 3 thanh ngang bên trong để chỉnh chiều cao từng vùng.</li>
+<li>Bật công tắc <strong>Raw HTTP</strong> trên thanh tiêu đề Inspector để đối chiếu khung thông điệp HTTP/1.1 (dòng bắt đầu, tiêu đề phân tách bởi CRLF và phần thân) so với chế độ xem JSON có cấu trúc.</li>
+<li>Bật/tắt <strong>Định dạng JSON dễ đọc</strong> để chuyển giữa body đã căn lề và nguyên văn. Lưu ý: trình duyệt tự giải nén GZip trước khi giao dữ liệu cho JavaScript.</li>
+<li>Xem mục <strong>Kết quả và nhật ký</strong> để đối chiếu bảng <code>Event</code>; xuất CSV trước khi tải lại trang nếu cần lưu kết quả của phiên.</li>
 </ol>
-<p class="hint">Thời gian trình duyệt gồm thời gian nhận và đọc body; thời gian server đo tại backend. Các header do trình duyệt quản lý không nhất thiết xuất hiện trong Request của Lab.</p>
+<p class="hint">Thời gian trình duyệt gồm gửi yêu cầu, nhận phản hồi và đọc body; thời gian server đo tại middleware <code>Measurement</code>. Các header nội bộ do trình duyệt tự đính kèm ở tầng mạng không nằm trong danh sách cấu hình của biểu mẫu Lab.</p>
 </details>
 <details class="guide-card">
 <summary>1. Ứng dụng xử lý dữ liệu — Methods và CRUD</summary>
-<p>Thực hiện lần lượt các request trên bảng Item của SQLite:</p>
+<p>Thực hiện lần lượt các request trên bảng <code>Item</code> của SQLite (có thể bấm nút chọn nhanh <strong>Xem (GET)</strong>, <strong>Sửa (PATCH)</strong>, <strong>Xóa (DELETE)</strong> ngay tại bảng <em>Danh sách bản ghi Item</em> bên dưới):</p>
 <div class="table-wrap guide-table"><table><thead><tr><th>Method</th><th>Endpoint / Body</th><th>Kết quả mong đợi</th></tr></thead><tbody>
-<tr><td>GET</td><td><code>/api/research/items/</code></td><td>200 — đọc danh sách hiện có.</td></tr>
-<tr><td>POST</td><td><code>/api/research/items/</code><br><code>{"name":"USB","quantity":5}</code></td><td>201 — tạo bản ghi; lấy ID từ response.</td></tr>
-<tr><td>GET</td><td><code>/api/research/items/&lt;id&gt;/</code></td><td>200 — đọc bản ghi vừa tạo.</td></tr>
-<tr><td>PUT</td><td><code>/api/research/items/&lt;id&gt;/</code><br><code>{"name":"USB mới","quantity":10}</code></td><td>200 — thay thế name và quantity.</td></tr>
-<tr><td>PATCH</td><td><code>/api/research/items/&lt;id&gt;/</code><br><code>{"quantity":7}</code></td><td>200 — chỉ cập nhật quantity.</td></tr>
-<tr><td>DELETE</td><td><code>/api/research/items/&lt;id&gt;/</code></td><td>200 — xóa bản ghi; GET lại ID trả 404.</td></tr>
+<tr><td>GET</td><td><code>/api/research/items/</code></td><td>200 — đọc danh sách hiện có (trả mảng rỗng khi chưa có dữ liệu).</td></tr>
+<tr><td>POST</td><td><code>/api/research/items/</code><br><code>{"name":"USB","quantity":5}</code></td><td>201 — tạo bản ghi; lấy ID thực từ response.</td></tr>
+<tr><td>GET</td><td><code>/api/research/items/&lt;id&gt;/</code></td><td>200 — đọc lại bản ghi vừa tạo.</td></tr>
+<tr><td>PUT</td><td><code>/api/research/items/&lt;id&gt;/</code><br><code>{"name":"USB mới","quantity":10}</code></td><td>200 — thay thế đầy đủ <code>name</code> và <code>quantity</code>.</td></tr>
+<tr><td>PATCH</td><td><code>/api/research/items/&lt;id&gt;/</code><br><code>{"quantity":7}</code></td><td>200 — cập nhật một phần trường được gửi.</td></tr>
+<tr><td>DELETE</td><td><code>/api/research/items/&lt;id&gt;/</code></td><td>200 (JSON xác nhận) hoặc 204 No Content (khi gửi <code>?no_content=1</code> / <code>Prefer: return=minimal</code>); GET lại ID trả 404.</td></tr>
 </tbody></table></div>
-<p>Thay <code>&lt;id&gt;</code> bằng ID thực tế. Thử lọc bằng <code>/api/research/items/?q=USB&amp;min_quantity=2</code>. POST, PUT, PATCH sử dụng Content-Type: application/json. GET và DELETE không gửi body trong trình soạn của Lab.</p>
-<p>Đổi Method hoặc bấm <strong>Đặt lại</strong> chỉ nạp mẫu đầu vào, không hoàn tác dữ liệu.</p>
+<p>Thay <code>&lt;id&gt;</code> bằng ID thực tế. Thử lọc bằng <code>/api/research/items/?q=USB&amp;min_quantity=2</code>. POST, PUT, PATCH sử dụng <code>Content-Type: application/json</code>. GET và DELETE không gửi body trong trình soạn của Lab.</p>
+<p>Đổi Method hoặc bấm <strong>Đặt lại</strong> chỉ nạp mẫu đầu vào, không hoàn tác dữ liệu đã ghi xuống SQLite.</p>
 </details>
 <details class="guide-card">
 <summary>2. Kiểm tra dữ liệu JSON</summary>
-<ol><li>Chọn Hợp lệ, bấm Gửi JSON. POST thành công (201) và số Item tăng một.</li><li>Thử lần lượt Sai cú pháp, Sai kiểu và Thiếu trường. Backend trả 400: sai cú pháp thuộc parsing; sai kiểu và thiếu trường thuộc validation.</li><li>Đọc lỗi trong Response body và dòng đối chiếu Item trước/sau. Với mẫu lỗi, Item không đổi nếu không có thao tác đồng thời.</li></ol>
-<p class="hint">Lab gửi GET kiểm tra trước, POST body nguyên văn và GET kiểm tra sau. Inspector hiển thị lại response của POST; một lượt có thể tạo nhiều Event dù POST thất bại.</p>
+<ol><li>Chọn <strong>Hợp lệ</strong>, bấm <strong>Gửi JSON</strong>. POST thành công (201) và số Item tăng thêm 1.</li><li>Thử lần lượt <strong>Sai cú pháp</strong>, <strong>Sai kiểu</strong>, <strong>Thiếu trường</strong> hoặc sửa <code>quantity</code> vượt 1000. Backend trả 400: sai cú pháp bị chặn ở tầng Parsing (<code>JSONParser</code>); sai kiểu, thiếu trường và vượt biên bị chặn ở tầng Validation (<code>ItemSerializer</code>).</li><li>Đọc chi tiết lỗi trong Response body và dòng đối chiếu Item trước/sau. Với mọi mẫu lỗi, bảng <code>Item</code> được bảo toàn.</li></ol>
+<p class="hint">Lab gửi GET kiểm tra trước, POST body nguyên văn và GET kiểm tra sau, sau đó khôi phục đúng response và mã trạng thái của POST trên HTTP Inspector.</p>
 </details>
 <details class="guide-card">
-<summary>3. Định dạng và nén dữ liệu</summary>
-<ol><li>Chọn 100 bản ghi, giữ nguyên tên và quantity = 3.</li><li>Đo đủ bốn tổ hợp: JSON không nén, JSON GZip, CSV không nén, CSV GZip.</li><li>So sánh Content-Type, Content-Encoding (nếu có), X-Lab-Uncompressed-Bytes, X-Lab-Encoded-Bytes và bảng kết quả đo.</li><li>Thử tăng số bản ghi (tối đa 500), đo lại cùng các tổ hợp. Lặp phép đo khi đánh giá độ trễ.</li></ol>
-<p>Tiết kiệm (%) = (1 − encoded bytes / uncompressed bytes) × 100. Không gồm headers và TCP. Dataset được sinh theo yêu cầu, không thêm Item vào SQLite.</p>
+<summary>3. Định dạng, nén GZip hai chiều và ETag</summary>
+<ol><li>Chọn số bản ghi (ví dụ 100 hàng hoặc thử 1 hàng để quan sát chi phí khung GZip ≥ 18 byte) rồi bấm <strong>So sánh đủ 4 tổ hợp</strong> (JSON/CSV × Không nén/GZip) để xem bảng số liệu và biểu đồ SVG.</li><li>So sánh <code>Content-Type</code>, <code>Content-Encoding</code>, <code>X-Lab-Uncompressed-Bytes</code> và <code>X-Lab-Encoded-Bytes</code>.</li><li>Bấm <strong>Thử ETag (200 → 304)</strong> để quan sát lần 2 gửi kèm <code>If-None-Match</code> nhận <code>304 Not Modified</code> (0 byte body).</li><li>Tại mục <strong>GZip chiều Request</strong>, thử lần lượt 3 nút: gửi JSON nén GZip hợp lệ (<code>201 Created</code>), luồng GZip hỏng (<code>400 Bad Request</code>) và GZip Bomb vượt ngưỡng giải nén (<code>413 Payload Too Large</code>).</li></ol>
+<p>Tiết kiệm (%) = (1 − encoded bytes / uncompressed bytes) × 100%. Không gồm headers và chi phí tầng TCP. Dataset được sinh trong bộ nhớ, không thêm Item vào SQLite.</p>
 </details>
 <details class="guide-card">
-<summary>4. Bảo mật HTTP — Xác thực và phân quyền</summary>
-<p>Chọn tab Xác thực và phân quyền; bấm Kiểm tra tất cả hoặc gửi từng ca tới API probe:</p>
-<div class="table-wrap guide-table"><table><thead><tr><th>Ca kiểm tra</th><th>Status</th><th>Ý nghĩa</th></tr></thead><tbody><tr><td>Thiếu xác thực</td><td>401</td><td>Không gửi thông tin xác thực.</td></tr><tr><td>Sai xác thực</td><td>401</td><td>Thông tin không hợp lệ.</td></tr><tr><td>Reader thiếu quyền</td><td>403</td><td>Danh tính hợp lệ nhưng thiếu quyền.</td></tr><tr><td>Writer đủ quyền</td><td>200</td><td>Được phép truy cập dữ liệu giả.</td></tr></tbody></table></div>
-<p>Chọn Xem tại hàng kết quả để đọc lại request/response. Chỉ dùng danh tính giả, không dùng token hoặc mật khẩu thật.</p>
+<summary>4. Bảo mật HTTP — Xác thực và phân quyền (Bearer &amp; Basic Auth)</summary>
+<p>Chọn tab <strong>Xác thực và phân quyền</strong>; bấm <strong>Kiểm tra tất cả</strong> hoặc chọn từng ca Bearer / Basic Auth gửi tới <code>/api/research/probe/</code>:</p>
+<div class="table-wrap guide-table"><table><thead><tr><th>Ca kiểm tra</th><th>Status</th><th>Ý nghĩa</th></tr></thead><tbody><tr><td>Thiếu xác thực</td><td>401</td><td>Không gửi thông tin xác thực (trả kèm <code>WWW-Authenticate</code>).</td></tr><tr><td>Sai xác thực</td><td>401</td><td>Token hoặc chuỗi Base64 không hợp lệ.</td></tr><tr><td>Reader thiếu quyền (Bearer / Basic)</td><td>403</td><td>Danh tính hợp lệ nhưng không có quyền <code>writer</code>.</td></tr><tr><td>Writer đủ quyền (Bearer / Basic)</td><td>200</td><td>Đáp ứng quyền yêu cầu; Basic Auth minh họa giải mã ngược Base64.</td></tr></tbody></table></div>
+<p>Chọn <strong>Xem</strong> tại hàng kết quả để khôi phục đúng snapshot request/response và mã trạng thái lên HTTP Inspector. Chỉ dùng danh tính giả, không dùng mật khẩu thật.</p>
 </details>
 <details class="guide-card">
-<summary>5. Bảo mật HTTP — Giới hạn yêu cầu</summary>
-<ol><li>Chọn danh tính lab-reader hoặc lab-writer, đặt số request = 8.</li><li>Bấm Gửi tuần tự. Với bộ đếm mới, năm request đầu nhận 200, request vượt giới hạn nhận 429.</li><li>Đối chiếu request/limit trong body và Retry-After tại response 429.</li><li>Đợi hết cửa sổ 60 giây hoặc khởi động lại server cục bộ để bắt đầu với cache tiến trình mới. Mỗi danh tính có bộ đếm riêng.</li></ol>
-<p>Đặt lại đầu vào hay tải lại trình duyệt không xóa bộ đếm server. Nếu đã có request trước đó, 429 có thể xuất hiện sớm hơn.</p>
+<summary>5. Bảo mật HTTP — Giới hạn yêu cầu (Rate Limiting)</summary>
+<ol><li>Chọn danh tính <code>lab-reader</code> hoặc <code>lab-writer</code>, đặt số request = 8.</li><li>Bấm <strong>Gửi tuần tự</strong> (hoặc gửi lẻ từng request cách nhau vài giây). Với bộ đếm mới, 5 request đầu nhận 200, từ request thứ 6 nhận 429 kèm <code>Retry-After</code> giảm dần theo số giây TTL còn lại của cửa sổ 60 giây.</li><li>Đợi hết cửa sổ 60 giây hoặc khởi động lại server cục bộ để bắt đầu chu kỳ bộ đếm mới. Mỗi danh tính có bộ đếm độc lập.</li></ol>
+<p>Đặt lại biểu mẫu hay tải lại trình duyệt không xóa bộ đếm trên server. Nếu danh tính đã dùng một phần hạn mức trước đó, mã 429 sẽ xuất hiện sớm hơn.</p>
 </details>
 <details class="guide-card">
-<summary>6. Thực nghiệm Stored XSS</summary>
-<ol><li>Mở mục <strong>Stored XSS</strong> ở thanh bên. Ở <strong>Bước 1 (Attacker)</strong>, chọn kịch bản Trong trang (DOM, COOKIE), Gọi API (GET/POST/PUT/PATCH/DELETE) hoặc Tổng hợp (CUSTOM, tối đa 20 thao tác) rồi bấm <strong>Lưu payload</strong>. Server lưu source vào SQLite (201), chưa thực thi.</li><li>Ở <strong>Bước 2 (Victim)</strong>, chọn người xem trang (<code>guest</code>, <code>victim_demo</code> hoặc <code>lab_admin</code>) và bật/tắt <strong>Cookie HttpOnly</strong>. Bấm <strong>Chạy an toàn (Có escape)</strong>: mã hiển thị như văn bản thuần, không thực thi.</li><li>Bấm <strong>Chạy lỗ hổng (Không escape)</strong>: DOM chỉ sửa nội dung trong khung xem trước; COOKIE thử đọc cookie phiên giả lập (bị chặn nếu bật HttpOnly); các kịch bản API gửi request qua bridge dưới quyền của Victim (Guest ghi bị 401, User DELETE bị 403, Admin đủ quyền).</li><li>Ở <strong>Bước 3 (Kết quả &amp; Dữ liệu SQLite)</strong>, xem bảng đối chiếu trực tiếp sau khi chạy cả hai chế độ, bảng dữ liệu <code>XssItem</code> hoặc chuyển sang tab <strong>Lịch sử chi tiết</strong> để xem JSON trước/sau và từng request.</li></ol>
-<p><strong>Thật:</strong> thực thi JavaScript giới hạn trong iframe sandbox, thay đổi DOM, HTTP qua bridge và SQLite. <strong>Mô phỏng:</strong> cookie phiên, cờ HttpOnly và token vai trò thử nghiệm (độc lập nhau, không dùng tài khoản hay cookie thật). Các lượt GET đọc bảng để đối chiếu trước/sau không tính là HTTP do payload phát sinh.</p>
-<p>Hai chế độ đọc cùng source từ SQLite. Có escape không hoàn tác thay đổi đã lưu của lần chạy trước. Bấm <strong>Khôi phục 3 mẫu</strong> ở Bước 3 để đưa bảng <code>XssItem</code> về 3 bản ghi ban đầu mà không xóa payload đã lưu, dữ liệu CRUD chính hay nhật ký.</p>
+<summary>6. Thực nghiệm Stored XSS (Hai màn hình Attacker | Victim)</summary>
+<ol><li>Mở mục <strong>Stored XSS</strong> ở thanh bên (kéo thanh chia dọc ở giữa để chỉnh tỷ lệ hai khung <strong>Attacker</strong> và <strong>Victim</strong>). Ở khung <strong>Attacker</strong>, chọn kịch bản <code>DOM</code>, <code>COOKIE</code>, <code>GET/POST/PUT/PATCH/DELETE</code> hoặc <code>CUSTOM</code> rồi bấm <strong>Cài bình luận chứa mã độc</strong>. Server kiểm tra ngữ pháp đóng và lưu vào bảng <code>XssPayload</code> (201), chưa thực thi.</li><li>Ở khung <strong>Victim</strong>, chọn <strong>Tài khoản đang đăng nhập</strong> (<code>victim_demo</code>, <code>lab_admin</code> hoặc <code>guest</code>) và bật/tắt <strong>Cookie HttpOnly</strong>. Bấm <strong>Mở trang (Có escape)</strong>: mã bị HTML-escape hiển thị thành văn bản thuần kèm CSP nonce chặt, không thực thi.</li><li>Bấm <strong>Mở trang (Không escape)</strong>: trang thiếu Output Encoding thực thi kịch bản trong iframe sandbox cô lập — <code>DOM</code> sửa bài viết ghim; <code>COOKIE</code> kiểm tra khả năng đọc cookie phiên theo cờ <code>HttpOnly</code> (server phát hành cả header <code>Set-Cookie</code> thực tế khi bấm <strong>Xem HTML</strong>); các kịch bản API gửi yêu cầu qua cầu nối kiểm soát tới <code>/api/research/xss/data/</code> theo quyền thực của Victim (<code>guest</code> ghi bị 401, <code>victim_demo</code> xóa bị 403, <code>lab_admin</code> toàn quyền).</li><li>Xem bảng <strong>Đối chiếu</strong> bên dưới sau khi chạy cả hai chế độ, hoặc chuyển sang tab <strong>Lịch sử &amp; SQLite</strong> để xem JSON trước/sau và từng request. Bấm <strong>Khôi phục mẫu</strong> tại bảng <em>Kho thiết bị (SQLite)</em> để đưa bảng <code>XssItem</code> về 3 bản ghi ban đầu (Laptop 10, Bàn phím 20, Màn hình 15).</li></ol>
+<p><strong>Thật:</strong> thực thi script giới hạn trong iframe sandbox, biến đổi DOM, header <code>Set-Cookie</code>/CSP, phân quyền HTTP và dữ liệu SQLite. <strong>Mô phỏng an toàn:</strong> ngữ pháp đóng không chạy JS tùy ý, iframe không cấp <code>allow-same-origin</code> nên trạng thái đọc cookie trong khung và việc chuyển tiếp token qua cầu nối <code>postMessage</code> được cô lập an toàn cho máy chạy Lab.</p>
 </details>
 <details class="guide-card">
 <summary>7. Kết quả, nhật ký và xử lý lỗi</summary>
-<ul><li>Xuất kết quả CSV: lưu kết quả thực nghiệm tích lũy trong phiên trang hiện tại.</li><li>Tải log CSV: tải nhật ký request trong SQLite (tối đa 500 Event gần nhất; giao diện hiện 30 dòng).</li><li>Làm mới: đọc lại log, không xóa log. Event không lưu query, headers hoặc body; đọc/tải log không tạo Event mới.</li></ul>
-<div class="table-wrap guide-table"><table><thead><tr><th>Hiện tượng</th><th>Cách hiểu / xử lý</th></tr></thead><tbody><tr><td>400 / 415</td><td>Kiểm tra cú pháp JSON, trường dữ liệu hoặc Content-Type. Header editor sai được gửi tới helper riêng, không phải API đích.</td></tr><tr><td>404 / 405</td><td>Kiểm tra đường dẫn, ID tồn tại và Method được hỗ trợ.</td></tr><tr><td>401 / 403 / 429</td><td>Kiểm tra xác thực, quyền hoặc giới hạn request.</td></tr><tr><td>Không có HTTP status</td><td>Request bị chặn ở client hoặc không nhận được response; kiểm tra phạm vi /api/research/ và kết nối localhost.</td></tr></tbody></table></div>
+<ul><li><strong>Xuất kết quả CSV:</strong> lưu kết quả các bài thực nghiệm tích lũy trong phiên trang hiện tại.</li><li><strong>Tải log CSV:</strong> tải nhật ký request trong bảng <code>Event</code> của SQLite (tối đa 500 Event gần nhất; giao diện hiện 30 dòng mới nhất).</li><li><strong>Làm mới:</strong> đọc lại bảng <code>Event</code>, không xóa log. <code>Event</code> chỉ lưu metadata, không lưu query, headers hoặc body; thao tác đọc log không tự sinh Event mới.</li></ul>
+<div class="table-wrap guide-table"><table><thead><tr><th>Hiện tượng</th><th>Cách hiểu / xử lý</th></tr></thead><tbody><tr><td>400 / 413 / 415</td><td>Kiểm tra cú pháp JSON, ràng buộc trường dữ liệu, kích thước GZip sau giải nén hoặc <code>Content-Type</code>. Ô Headers sai định dạng được kiểm tra riêng tại <code>/api/research/headers/validate/</code>.</td></tr><tr><td>404 / 405</td><td>Kiểm tra đường dẫn, ID tồn tại và Method được hỗ trợ tại endpoint.</td></tr><tr><td>401 / 403 / 429</td><td>Kiểm tra thông tin xác thực, quyền của danh tính hoặc hạn mức tần suất (xem thêm rằng lỗi 403 chặn sớm tại <code>LocalOnly</code> không ghi vào <code>Event</code>).</td></tr><tr><td>Không có HTTP status</td><td>Request bị chặn ở phía Client (ngoài phạm vi <code>/api/research/</code>) hoặc lỗi kết nối mạng.</td></tr></tbody></table></div>
 </details>
 <details class="guide-card" id="guide-maintenance">
 <summary>8. Quản lý SQLite — xóa log hoặc đặt lại dữ liệu</summary>
-<p>Thao tác bằng PowerShell tại thư mục <strong>HTTP-Data-Processing-Lab</strong>, dùng Python của môi trường .venv. Dừng server bằng Ctrl+C; xuất CSV nếu cần lưu kết quả.</p>
+<p>Thao tác bằng PowerShell tại thư mục <strong>HTTP-Data-Processing-Lab</strong>, dùng Python của môi trường <code>.venv</code>. Dừng server bằng Ctrl+C; xuất CSV nếu cần lưu kết quả.</p>
 <h3>Chỉ xóa nhật ký HTTP (giữ dữ liệu và payload)</h3>
 <p>Sử dụng lệnh quản trị Lab. Có thể xem trợ giúp bằng <code>python manage.py lab --help</code>. Sao lưu database trước nếu cần giữ nhật ký.</p>
 <pre><code>python manage.py lab logs all
 python manage.py lab logs 7
 python manage.py lab logs 2</code></pre>
 <p>Lần lượt xóa tất cả, xóa log cũ hơn 7 ngày hoặc cũ hơn 2 ngày. Thay số ngày bằng số nguyên dương bất kỳ; tính từ thời điểm chạy lệnh (mỗi ngày 24 giờ). Nhập YES để xác nhận hoặc thêm <code>--yes</code> vào cuối lệnh để chạy không hỏi lại.</p>
-<p>Khởi động lại server và bấm Làm mới tại Kết quả và nhật ký. Request mới sẽ tạo Event bình thường. File CSV đã tải và nội dung console không bị xóa theo bảng Event.</p>
 <h3>Xóa dữ liệu CRUD và đặt lại ID</h3>
 <pre><code>python manage.py lab crud clear
 python manage.py lab crud id
@@ -76,16 +74,15 @@ python manage.py lab crud reset</code></pre>
 <p class="guide-warning">Các lệnh CRUD chỉ tác động bảng Item; không xóa Event, dữ liệu Stored XSS hay payload. Không đặt lại ID khi còn bản ghi vì có thể gây nhầm tham chiếu.</p>
 <h3>Đặt lại Stored XSS</h3>
 <pre><code>python manage.py lab xss reset</code></pre>
-<p>Khôi phục ba bản ghi Laptop (ID 1, số lượng 10), Bàn phím (ID 2, số lượng 20), Màn hình (ID 3, số lượng 15); xóa toàn bộ payload đã lưu, kể cả payload kiểu cũ. ID bản ghi mới từ 4, ID payload từ 1. Không xóa dữ liệu CRUD hay nhật ký HTTP. Nhập YES để xác nhận hoặc thêm <code>--yes</code>. Khởi động lại server và tải lại trang để xóa kết quả cũ trong phiên trình duyệt.</p>
+<p>Khôi phục ba bản ghi Laptop (ID 1, số lượng 10), Bàn phím (ID 2, số lượng 20), Màn hình (ID 3, số lượng 15); xóa toàn bộ payload đã lưu. ID bản ghi mới từ 4, ID payload từ 1. Không xóa dữ liệu CRUD hay nhật ký HTTP.</p>
 <h3>Đặt lại toàn bộ database (bắt đầu lại Lab)</h3>
-<p class="guide-warning">Toàn bộ Item, payload, XssItem và Event sẽ không còn trong database đang dùng. File cũ được đổi tên làm bản sao lưu, không xóa vĩnh viễn. Chỉ thực hiện khi server đã dừng, không có tiến trình giữ SQLite; nếu còn file -wal/-shm/-journal, không đổi tên riêng file chính.</p>
+<p class="guide-warning">Toàn bộ Item, payload, XssItem và Event sẽ không còn trong database đang dùng. File cũ được đổi tên làm bản sao lưu, không xóa vĩnh viễn. Chỉ thực hiện khi server đã dừng.</p>
 <pre><code>$backup = '.\research-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.sqlite3'
 Move-Item -LiteralPath .\research.sqlite3 -Destination $backup -ErrorAction Stop
 python manage.py migrate</code></pre>
 <p>Chỉ khi lệnh đổi tên và migrate đều thành công, khởi động lại server:</p>
 <pre><code>python manage.py runserver 127.0.0.1:8000</code></pre>
-<p>Sau khi migrate thành công, database mới có bảng Item trống, ba bản ghi XssItem mẫu (Laptop, Bàn phím, Màn hình), không có payload hoặc Event cũ. Nếu migrate báo lỗi, dừng lại và giữ bản sao lưu.</p>
-<p class="hint">Không xóa migrations. Không dùng flush nếu muốn seed trong migration tự chạy lại. Đặt lại form không phải đặt lại DB; tải lại trang chỉ làm mới kết quả của phiên trang, không xóa dữ liệu đã lưu.</p>
+<p class="hint">Không xóa thư mục migrations. Đặt lại form không phải đặt lại DB; tải lại trang chỉ làm mới kết quả của phiên trình duyệt, không xóa dữ liệu đã lưu.</p>
 </details>
 </div>
 </section>

@@ -6,10 +6,10 @@ Minh họa sự khác biệt giữa lưu dữ liệu và xử lý dữ liệu kh
 
 ## Quy trình thực nghiệm
 
-1. Người dùng (vai trò **Attacker**, `attacker_demo`) chọn mẫu DOM, COOKIE, GET, POST, PUT, PATCH, DELETE hoặc CUSTOM và lưu payload vào bảng `research_xsspayload`.
-2. Chọn bối cảnh **Người xem trang (Victim)** (`victim_demo`, `lab_admin` hoặc `guest`) và trạng thái **cờ Cookie HttpOnly** (Tắt / Bật). Lưu payload chưa làm thay đổi bảng dữ liệu ứng dụng.
-3. **Không escape:** script được tái tạo từ cú pháp Lab hợp lệ và chạy trong iframe cô lập. Chỉ hành vi được yêu cầu xuất hiện: DOM đổi nội dung phần tử thử nghiệm bằng textContent; COOKIE kiểm tra dữ liệu phiên giả lập; HTTP đề nghị trang chính gửi request dữ liệu. Không tự động ghép ba hành vi.
-4. **Có escape:** source được HTML-escape, hiển thị như văn bản thuần; script báo cáo của Lab vẫn chạy để xác nhận nhưng không chạy hành vi của payload.
+1. Người dùng (vai trò **Attacker**, `attacker_demo`) chọn mẫu DOM, COOKIE, GET, POST, PUT, PATCH, DELETE hoặc CUSTOM và bấm **Cài bình luận chứa mã độc** để lưu payload vào bảng `research_xsspayload`.
+2. Chọn bối cảnh **Tài khoản đang đăng nhập (Victim)** (`victim_demo`, `lab_admin` hoặc `guest`) và trạng thái **cờ Cookie HttpOnly** (Tắt / Bật). Lưu payload chưa làm thay đổi bảng dữ liệu ứng dụng.
+3. **Mở trang (Không escape):** trang thiếu Output Encoding cho phép script hợp lệ chạy trong iframe sandbox cô lập (`script-src 'unsafe-inline'`, không cấp `nonce` của server cho mã nhúng). Chỉ hành vi được yêu cầu xuất hiện: DOM đổi nội dung phần tử thử nghiệm bằng `textContent`; COOKIE kiểm tra khả năng đọc phiên theo cờ `HttpOnly` (đồng thời backend phát hành tiêu đề `Set-Cookie: lab_xss_session=...` thực tế có/không có `HttpOnly` trên phản hồi HTTP); HTTP đề nghị trang chính gửi request dữ liệu qua cầu nối kiểm soát.
+4. **Mở trang (Có escape):** source được HTML-escape, hiển thị như văn bản thuần kèm chính sách phòng vệ theo chiều sâu `script-src 'nonce-...'`; script báo cáo của Lab vẫn xác nhận trạng thái nhưng không thực thi payload.
 5. Trang chính kiểm tra origin opaque, nguồn iframe, run ID, mode, Victim, HttpOnly, danh sách thao tác và bằng chứng cục bộ trước khi gửi request HTTP hợp lệ. Chỉ HTTP được gửi tới API dữ liệu. HTTP Inspector hiển thị mã HTTP thật; bảng đối chiếu tách DOM, COOKIE, HTTP, quyền truy cập và SQLite. DOM/COOKIE riêng không gọi API dữ liệu; GET tải iframe, lưu payload và làm mới nhật ký là thao tác quản lý Lab, không phải HTTP của payload.
 
 ## Xác thực và phân quyền giả lập
@@ -67,9 +67,9 @@ Dữ liệu trong `research_xssitem` được giữ độc lập với CRUD chí
 
 ## So sánh và khôi phục
 
-Chạy hai chế độ với cùng payload, cùng Victim và trạng thái HttpOnly. Bảng đối chiếu chỉ ghép kết quả đúng ba điều kiện này. Với lượt chứa HTTP, hai GET quan sát đọc bảng XssItem trước/sau và hiển thị snapshot trong mục SQLite; không tính chúng vào HTTP của payload. Mẫu chỉ DOM/COOKIE không đọc lại bảng vì không gọi API dữ liệu, nên ghi Không áp dụng ở số bản ghi; không có thao tác ghi.  Có escape không hoàn tác thay đổi do lần thực thi trước đó. Để so sánh DELETE giữa Guest, User và Admin, khởi tạo dữ liệu mẫu, dùng cùng payload DELETE một ID có tồn tại, lần lượt chạy Guest, User rồi Admin; 401 và 403 giữ nguyên dữ liệu, 200 xóa bản ghi. Chọn **Xem HTML Response** để đọc HTML trả về dưới dạng văn bản trong Inspector.
+Chạy hai chế độ với cùng payload, cùng Victim và trạng thái HttpOnly. Bảng đối chiếu chỉ ghép kết quả đúng ba điều kiện này. Với lượt chứa HTTP, hai GET quan sát đọc bảng XssItem trước/sau và hiển thị snapshot trong mục SQLite; không tính chúng vào HTTP của payload. Mẫu chỉ DOM/COOKIE không đọc lại bảng vì không gọi API dữ liệu, nên ghi Không áp dụng ở số bản ghi; không có thao tác ghi. Có escape không hoàn tác thay đổi do lần thực thi trước đó. Để so sánh DELETE giữa Guest, User và Admin, bấm **Khôi phục mẫu**, dùng cùng payload DELETE một ID có tồn tại, lần lượt chạy Guest, User rồi Admin; 401 và 403 giữ nguyên dữ liệu, 200 xóa bản ghi. Chọn **Xem HTML** để đọc HTML và header `Set-Cookie` / `Content-Security-Policy` trả về dưới dạng văn bản trong HTTP Inspector.
 
-Menu ⋯ ở mục Dữ liệu ứng dụng cho phép làm mới hoặc khởi tạo lại ba bản ghi mẫu (Laptop, Bàn phím, Màn hình). Khởi tạo lại dữ liệu không xóa payload đã lưu, dữ liệu CRUD hay nhật ký. Để khôi phục hoàn toàn riêng Stored XSS (ba bản ghi mẫu, không còn payload), dừng server và chạy `python manage.py lab xss reset`, nhập `YES`, sau đó khởi động lại server và tải lại trang. CRUD và nhật ký vẫn được giữ nguyên.
+Nút **Làm mới** và **Khôi phục mẫu** ở mục *Kho thiết bị (SQLite)* cho phép tải lại danh sách hoặc khôi phục lại ba bản ghi mẫu (Laptop, Bàn phím, Màn hình). Khởi tạo lại dữ liệu không xóa payload đã lưu, dữ liệu CRUD hay nhật ký. Để khôi phục hoàn toàn riêng Stored XSS (ba bản ghi mẫu, không còn payload), dừng server và chạy `python manage.py lab xss reset`, nhập `YES`, sau đó khởi động lại server và tải lại trang. CRUD và nhật ký vẫn được giữ nguyên.
 
 ## Giới hạn mô hình
 

@@ -118,9 +118,10 @@ class ResearchTests(TestCase):
         bad = self.client.post('/api/research/items/', data=b'not-a-valid-gzip-stream',
                                content_type='application/json', HTTP_CONTENT_ENCODING='gzip')
         self.assertEqual(bad.status_code, 400)
-        big_payload = json.dumps({'name': 'A' * 70, 'quantity': 1}).encode('utf-8')
+        # Multi-chunk 4 KB streaming decompression check (> 4096 B decompressed stops cleanly at max_bytes).
+        big_payload = json.dumps({'name': 'A' * 9500, 'quantity': 1}).encode('utf-8')
         big_gzip = gzip.compress(big_payload, mtime=0)
-        with override_settings(GZIP_JSON_MAX_DECOMPRESSED_BYTES=64):
+        with override_settings(GZIP_JSON_MAX_DECOMPRESSED_BYTES=8500):
             too_large = self.client.post('/api/research/items/', data=big_gzip,
                                          content_type='application/json', HTTP_CONTENT_ENCODING='gzip')
         self.assertEqual(too_large.status_code, 413)
@@ -147,6 +148,7 @@ class ResearchTests(TestCase):
                                     ('{"name":"x","quantity":-1}', 'application/json', 400),
                                     ('{"name":"x","quantity":1001}', 'application/json', 400),
                                     ('{"name":"x","quantity":1,"admin":true}', 'application/json', 400),
+                                    ('{"name":"bad\\nctrl","quantity":1}', 'application/json', 400),
                                     ('[]', 'application/json', 400), ('x', 'text/plain', 415)]:
             with self.subTest(body=body):
                 self.assertEqual(self.post(body, media).status_code, status)
@@ -179,6 +181,13 @@ class ResearchTests(TestCase):
                 baseline = normalized
             self.assertEqual(normalized, baseline)
             self.assertEqual(len(normalized), 100)
+        # RFC 9110 Accept-Encoding negotiation when encoding param is omitted, plus 1-row GZip framing overhead.
+        negotiated = self.client.get('/api/research/dataset/?representation=json', HTTP_ACCEPT_ENCODING='gzip, deflate')
+        self.assertEqual(negotiated['Content-Encoding'], 'gzip')
+        tiny_plain = self.client.get('/api/research/dataset/?count=1&name=A&quantity=1&representation=json&encoding=identity')
+        tiny_gzip = self.client.get('/api/research/dataset/?count=1&name=A&quantity=1&representation=json&encoding=gzip')
+        self.assertGreater(len(tiny_gzip.content), len(tiny_plain.content))
+        self.assertEqual(gzip.decompress(tiny_gzip.content), tiny_plain.content)
 
     def test_dataset_etag_and_304_not_modified(self):
         url = '/api/research/dataset/?count=20&representation=json&encoding=identity'
@@ -225,6 +234,9 @@ class ResearchTests(TestCase):
             self.assertEqual(self.client.get('/api/research/probe/', HTTP_AUTHORIZATION=bad_auth).status_code, 401)
 
     def test_rate_is_not_reset_by_headers(self):
+        unauth = self.client.get('/api/research/rate/')
+        self.assertEqual(unauth.status_code, 401)
+        self.assertIn('Bearer', unauth['WWW-Authenticate'])
         for i in range(8):
             r = self.client.get('/api/research/rate/', HTTP_AUTHORIZATION='Bearer lab-reader', HTTP_X_LAB_WINDOW=str(i))
             self.assertEqual(r.status_code, 200 if i < 5 else 429)
@@ -273,6 +285,9 @@ class ResearchTests(TestCase):
 
     def test_row_limit(self):
         Item.objects.bulk_create([Item(name='synthetic', quantity=1) for _ in range(200)])
+        # Malformed JSON or wrong Content-Type must still fail at parser/media-type stage (400/415) before 409 row limit.
+        self.assertEqual(self.post('{', 'application/json').status_code, 400)
+        self.assertEqual(self.post('raw', 'text/plain').status_code, 415)
         self.assertEqual(self.post('{"name":"extra","quantity":1}').status_code, 409)
 
     def test_server_console_redacts_query(self):

@@ -71,13 +71,20 @@ class ValidateHeaders(APIView):
 
 
 class ItemSerializer(serializers.ModelSerializer):
-    name = serializers.CharField(max_length=80, allow_blank=False)
+    name = serializers.CharField(max_length=80, allow_blank=False, trim_whitespace=False)
     quantity = serializers.IntegerField(min_value=0, max_value=1000)
 
     class Meta:
         model = Item
         fields = ['id', 'name', 'quantity']
         read_only_fields = ['id']
+
+    def validate_name(self, value):
+        if not value.strip():
+            raise serializers.ValidationError('Tên bản ghi không được để trống.')
+        if any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF for ch in value):
+            raise serializers.ValidationError('Tên bản ghi không được chứa ký tự điều khiển hoặc mã Unicode không hợp lệ.')
+        return value
 
     def to_internal_value(self, data):
         if isinstance(data, dict) and set(data) - {'name', 'quantity'}:
@@ -117,11 +124,12 @@ class Items(APIView):
     def post(self, request, pk=None):
         if pk is not None:
             return Response({'detail': 'Phương thức không được hỗ trợ tại đường dẫn này.'}, status=405)
+        payload = request.data
+        serializer = ItemSerializer(data=payload)
+        serializer.is_valid(raise_exception=True)
         with transaction.atomic():
             if Item.objects.count() >= 200:
                 return Response({'detail': 'Tối đa 200 bản ghi giả; xóa bản ghi cũ trước.'}, status=409)
-            serializer = ItemSerializer(data=request.data)
-            serializer.is_valid(raise_exception=True)
             serializer.save()
         return Response(serializer.data, status=201)
 
@@ -152,12 +160,34 @@ class Items(APIView):
         return Response({'message': 'Đã xóa bản ghi thành công.', 'id': pk}, status=200)
 
 
+def _negotiate_encoding(accept_encoding):
+    """Select gzip via RFC 9110 Accept-Encoding negotiation unless q=0 disables it."""
+    for item in (accept_encoding or '').split(','):
+        parts = [p.strip().lower() for p in item.split(';') if p.strip()]
+        if not parts or parts[0] not in ('gzip', 'x-gzip'):
+            continue
+        q_val = 1.0
+        for param in parts[1:]:
+            if param.startswith('q='):
+                try:
+                    q_val = float(param[2:])
+                except ValueError:
+                    q_val = 0.0
+        if q_val > 0:
+            return 'gzip'
+    return 'identity'
+
+
 class Dataset(APIView):
     def get(self, request):
         representation = request.query_params.get('representation', 'json')
-        encoding = request.query_params.get('encoding', 'identity')
+        raw_encoding = request.query_params.get('encoding')
+        if raw_encoding in (None, '', 'auto'):
+            encoding = _negotiate_encoding(request.headers.get('Accept-Encoding', ''))
+        else:
+            encoding = raw_encoding
         if representation not in ('json', 'csv') or encoding not in ('identity', 'gzip'):
-            return Response({'detail': 'representation=json|csv; encoding=identity|gzip'}, status=400)
+            return Response({'detail': 'representation=json|csv; encoding=identity|gzip|auto'}, status=400)
         try:
             count = int(request.query_params.get('count', '100'))
             quantity = int(request.query_params.get('quantity', '3'))
@@ -268,17 +298,21 @@ class Rate(APIView):
 
     def get(self, request):
         if request.user is None:
-            return Response({'detail': 'Synthetic identity required.'}, status=401)
+            return Response(
+                {'detail': 'Synthetic identity required.'},
+                status=401,
+                headers={'WWW-Authenticate': 'Bearer realm="synthetic-local-lab", Basic realm="synthetic-local-lab"'},
+            )
         key = f'research-rate:{request.user.name}'
         exp_key = f'research-rate-exp:{request.user.name}'
         now = time.monotonic()
         if cache.add(key, 0, 60):
-            cache.set(exp_key, now + 60, 60)
+            cache.set(exp_key, now + 60, 65)
         try:
             count = cache.incr(key)
         except ValueError:
             cache.set(key, 1, 60)
-            cache.set(exp_key, now + 60, 60)
+            cache.set(exp_key, now + 60, 65)
             count = 1
         if count > 5:
             exp = cache.get(exp_key)
