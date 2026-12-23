@@ -1,23 +1,49 @@
+from argparse import RawDescriptionHelpFormatter
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
 from research.models import CommunityComment, CookieObservation, IntegrityComment, Event, Item, StoredDemo, XssItem, XssPayload
 from research.xss_lab import SEED
+from research.visibility import community_visible, set_community_visibility, stored_community_visibility
 
 
 class Command(BaseCommand):
-    help = (
-        'Bảo trì Lab: logs all | logs <số ngày> | '
-        'crud clear | crud reset | crud id | xss reset | community reset. Thêm --yes để bỏ qua xác nhận.'
-    )
+    help = '''Quản lý dữ liệu và giao diện HTTP Data Processing Lab.
+
+Các lệnh (đặt sau python manage.py lab):
+  logs all          Xóa toàn bộ nhật ký HTTP.
+  logs <số ngày>    Xóa nhật ký cũ hơn số ngày chỉ định (số nguyên dương).
+  crud clear        Xóa dữ liệu CRUD, giữ bộ đếm ID.
+  crud reset        Xóa dữ liệu CRUD, đặt ID tiếp theo về 1.
+  crud id           Đặt ID tiếp theo về 1 khi bảng CRUD trống.
+  xss reset         Khôi phục 3 sản phẩm mẫu Stored XSS, xóa payload.
+  community reset   Xóa bình luận và kết quả thực nghiệm mở rộng.
+  community show    Hiện mục Stored XSS — Bình luận và phiên đăng nhập.
+  community hide    Ẩn mục mở rộng; giữ nguyên API và dữ liệu.
+  community status  Xem trạng thái hiển thị của mục mở rộng.
+
+Ví dụ:
+  python manage.py lab logs 7 --yes
+  python manage.py lab xss reset --yes
+  python manage.py lab community show
+
+Lệnh xóa/đặt lại cần xác nhận YES, trừ khi có --yes.
+Lệnh hiện/ẩn/trạng thái không cần --yes; tải lại trang sau khi đổi.
+Dừng server và sao lưu SQLite trước khi xóa/đặt lại dữ liệu.'''
+
+    def create_parser(self, prog_name, subcommand, **kwargs):
+        kwargs.setdefault('formatter_class', RawDescriptionHelpFormatter)
+        return super().create_parser(prog_name, subcommand, **kwargs)
 
     def add_arguments(self, parser):
-        parser.add_argument('target', choices=('logs', 'crud', 'xss', 'community'))
-        parser.add_argument('action')
-        parser.add_argument('--yes', action='store_true', help='Xác nhận xóa hoặc đặt lại.')
+        parser.add_argument('target', choices=('logs', 'crud', 'xss', 'community'),
+                            help='Nhóm chức năng cần quản lý.')
+        parser.add_argument('action', help='Thao tác tương ứng với nhóm đã chọn (xem danh sách trên).')
+        parser.add_argument('--yes', action='store_true', help='Bỏ qua bước nhập YES khi xóa hoặc đặt lại dữ liệu.')
 
     def confirm(self, message, yes):
         self.stdout.write(message)
@@ -38,7 +64,10 @@ class Command(BaseCommand):
         elif target == 'crud':
             self.maintain_crud(action, yes)
         elif target == 'community':
-            self.reset_community(action, yes)
+            if action in ('show', 'hide', 'status'):
+                self.manage_community_visibility(action)
+            else:
+                self.reset_community(action, yes)
         else:
             self.reset_xss(action, yes)
 
@@ -123,7 +152,7 @@ class Command(BaseCommand):
 
     def reset_community(self, action, yes):
         if action != 'reset' or connection.vendor != 'sqlite':
-            raise CommandError('Dùng community reset với SQLite của Lab.')
+            raise CommandError('Dùng community reset (SQLite), show, hide hoặc status.')
         if not self.confirm('Xóa bình luận và kết quả kiểm thử riêng; giữ tài khoản, phiên, CRUD và mô hình XSS.', yes):
             return
         with transaction.atomic():
@@ -132,3 +161,19 @@ class Command(BaseCommand):
                 with connection.cursor() as cursor:
                     cursor.execute('DELETE FROM sqlite_sequence WHERE name = %s', [model._meta.db_table])
         self.stdout.write(self.style.SUCCESS('Đã đặt lại dữ liệu bình luận và kết quả thực nghiệm.'))
+
+    def manage_community_visibility(self, action):
+        try:
+            if action != 'status':
+                set_community_visibility(action == 'show')
+            stored = stored_community_visibility()
+            visible = community_visible()
+        except OSError as exc:
+            raise CommandError(f'Không thể truy cập cấu hình hiển thị: {exc}') from exc
+        self.stdout.write(f'Cấu hình lưu trên máy: {"Hiện" if stored else "Ẩn"}.')
+        self.stdout.write(f'Trạng thái hiệu lực: {"Hiện" if visible else "Ẩn"}.')
+        if settings.LAB_SHOW_COMMUNITY_XSS is not None:
+            self.stdout.write(self.style.WARNING(
+                'LAB_SHOW_COMMUNITY_XSS đang ghi đè cấu hình. Bỏ biến môi trường và khởi động lại server để dùng cấu hình lưu.'))
+        if action != 'status':
+            self.stdout.write('Tải lại trang Lab để cập nhật menu. API và dữ liệu không thay đổi.')

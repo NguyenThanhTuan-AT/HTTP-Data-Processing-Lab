@@ -1,12 +1,35 @@
 from datetime import timedelta
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.core.management import call_command, CommandError
-from django.test import TestCase
+from django.test import TestCase, SimpleTestCase, override_settings
 from django.utils import timezone
 
 from research.models import Event, Item, StoredDemo, XssItem, XssPayload
+from research.visibility import community_visible
+
+
+class CommunityVisibilityTests(SimpleTestCase):
+    def test_visibility_persists_without_database_changes(self):
+        with TemporaryDirectory() as directory, override_settings(
+            LAB_COMMUNITY_VISIBILITY_FILE=Path(directory) / 'community-ui.txt',
+            LAB_SHOW_COMMUNITY_XSS=None,
+        ):
+            self.assertFalse(community_visible())
+            output = StringIO()
+            call_command('lab', 'community', 'show', stdout=output)
+            self.assertTrue(community_visible())
+            self.assertTrue(self.client.get('/').context['show_community_xss'])
+            call_command('lab', 'community', 'status', stdout=output)
+            with override_settings(LAB_SHOW_COMMUNITY_XSS=False):
+                self.assertFalse(community_visible())
+            call_command('lab', 'community', 'hide', stdout=output)
+            self.assertFalse(community_visible())
+            self.assertFalse(self.client.get('/').context['show_community_xss'])
+            self.assertIn('Trạng thái hiệu lực:', output.getvalue())
 
 
 class MaintenanceTests(TestCase):

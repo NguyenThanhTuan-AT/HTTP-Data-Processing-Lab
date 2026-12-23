@@ -7,8 +7,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Synthetic localhost lab only; no production credentials are used here.
 SECRET_KEY = os.environ.get('LAB_SECRET_KEY') or secrets.token_urlsafe(48)
 DEBUG = False
-# Optional community UI; the API and stored data are intentionally retained.
-LAB_SHOW_COMMUNITY_XSS = os.environ.get('LAB_SHOW_COMMUNITY_XSS', '0') == '1'
+# Biến môi trường ghi đè cấu hình hiển thị lưu trên máy, nếu được đặt.
+LAB_SHOW_COMMUNITY_XSS = (os.environ['LAB_SHOW_COMMUNITY_XSS'] == '1'
+                          if 'LAB_SHOW_COMMUNITY_XSS' in os.environ else None)
+LAB_COMMUNITY_VISIBILITY_FILE = BASE_DIR / '.verification' / 'community-ui.txt'
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
 INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.auth', 'django.contrib.sessions', 'django.contrib.staticfiles', 'rest_framework', 'research']
 MIDDLEWARE = ['research.middleware.LocalOnly', 'django.middleware.security.SecurityMiddleware',

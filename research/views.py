@@ -21,10 +21,11 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from .models import Event, Item, StoredDemo
+from .visibility import community_visible
 
 
 def home(request):
-    return render(request, 'research.html', {'show_community_xss': settings.LAB_SHOW_COMMUNITY_XSS})
+    return render(request, 'research.html', {'show_community_xss': community_visible()})
 
 
 class ValidateHeaders(APIView):

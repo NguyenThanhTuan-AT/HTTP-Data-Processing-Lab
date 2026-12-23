@@ -32,6 +32,19 @@ Khôi phục Laptop (ID 1, số lượng 10), Bàn phím (ID 2, số lượng 20
 
 Nhập `YES` để xác nhận. Thêm `--yes` vào cuối lệnh nếu cần chạy không hỏi lại.
 
+## Bình luận và phiên đăng nhập
+
+| Lệnh | Thao tác |
+| --- | --- |
+| `python manage.py lab community reset` | Xóa bình luận, bản sao thực nghiệm và kết quả quan sát cookie; giữ tài khoản và phiên đăng nhập |
+| `python manage.py lab community show` | Hiện mục bình luận mở rộng trên menu |
+| `python manage.py lab community hide` | Ẩn mục bình luận mở rộng trên menu |
+| `python manage.py lab community status` | Xem cấu hình hiển thị và trạng thái hiệu lực |
+
+Chỉ `reset` yêu cầu xác nhận. Ba lệnh quản lý menu không xóa dữ liệu và có hiệu lực khi tải lại trang. Cấu hình được lưu trong `.verification/community-ui.txt`, mặc định ẩn. Nếu trước đó đã đặt biến `LAB_SHOW_COMMUNITY_XSS`, bỏ biến bằng `Remove-Item Env:LAB_SHOW_COMMUNITY_XSS` trong PowerShell và khởi động lại server để dùng cấu hình lưu.
+
+## Tra cứu lệnh
+
 ```powershell
 python manage.py lab --help
 ```
