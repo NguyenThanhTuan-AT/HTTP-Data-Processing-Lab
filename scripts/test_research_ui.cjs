@@ -21,7 +21,7 @@ const context = vm.createContext({
   fetch: async (url, options) => {
     calls.push({url: String(url), ...options});
     assert.equal(options.redirect, 'error');
-    assert.equal(options.credentials, 'omit');
+    assert.equal(options.credentials, String(url).includes('/api/research/xss/community/') ? 'same-origin' : 'omit');
     if (fail) throw new TypeError('Network or redirect rejected');
     return {status, ok: status < 300,
       headers: new Map([['content-type', type], ['set-cookie', 'private-cookie']]),
@@ -212,6 +212,17 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   run('renderRequestView(); renderResponseBody();');
   run('clearInspector("reset")');
   assert.equal(el('inspector-badge').hidden, true); assertions++;
+  // Real app session stays scoped to community endpoints and secrets never reach Inspector.
+  status=200; body='{"username":"Guest","csrf_token":"private-csrf"}';
+  await run("send('POST','/api/research/xss/community/session/',JSON.stringify({password:'private-password'}),{'Content-Type':'application/json'},{csrf:'private-csrf'})");
+  assert.equal(calls.at(-1).credentials,'same-origin');
+  assert.equal(calls.at(-1).headers['X-CSRFToken'],'private-csrf');
+  for (const field of ['request-view','response-headers','response-body']) {
+    for (const secret of ['private-csrf','private-password','private-cookie']) assert(!el(field).textContent.includes(secret));
+  }
+  const beforeScope = calls.length;
+  await assert.rejects(()=>run("send('GET','/api/research/items/',null,{}, {csrf:'private-csrf'})"));
+  assert.equal(calls.length,beforeScope); assertions++;
   // Floating resizable HTTP Inspector window: toggle open/close, maximize and corner drag resize.
   run(source.slice(source.indexOf('function initFloatingInspector('), source.lastIndexOf('initFloatingInspector(')));
   const initFloating = run('initFloatingInspector');
@@ -250,6 +261,20 @@ async function send(path) { return run(`send('GET',${JSON.stringify(path)})`); }
   assert.equal(navItems[0].active, true); assert.equal(navItems[1].active, false);
   assert.equal(navItems[0].attrs['aria-current'], 'page'); assertions++;
   context.document.querySelectorAll = prevQsa;
+  // Journal filter works on cached rows and distinguishes 4xx from 5xx.
+  const events=el('events');
+  events.rows=[];events.replaceChildren=()=>{events.rows=[];};events.append=row=>events.rows.push(row);
+  context.document.createElement=()=>({children:[],append(child){this.children.push(child);}});
+  run(source.slice(source.indexOf('let journalRows=[];'),source.indexOf('async function refreshEvents(){try{')));
+  run(`journalRows=[200,304,400,429,500].map(status=>({method:'GET',path:'/test/',status,latency_ms:status===500?10:2,size_bytes:1}))`);
+  el('journal-status').value='all'; run('renderJournal()');
+  assert.equal(events.rows.length,5);assert(el('monitor-summary').textContent.includes('2 phản hồi 4xx'));assert(el('monitor-summary').textContent.includes('1 phản hồi 5xx'));assertions++;
+  const callCount=calls.length;
+  el('journal-status').value='4';run('renderJournal()');
+  assert.deepEqual(events.rows.map(row=>row.children[2].textContent),[400,429]);assert.equal(calls.length,callCount);assertions++;
+  el('journal-status').value='5';run('renderJournal()');assert.equal(events.rows[0].children[2].textContent,500);assertions++;
+  el('journal-status').value='all';run('renderJournal()');assert.equal(events.rows.length,5);assertions++;
+
   console.log(`PASS: ${assertions} frontend scenarios (requests, raw HTTP CRLF, resize formatting, precision, XSS split divider, sidebar and badge sync).`);
 })().catch(error => {console.error(error); process.exitCode = 1;});
 

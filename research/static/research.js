@@ -231,7 +231,7 @@ function applyMethodDefaults() {
 $('method').addEventListener('change', applyMethodDefaults);
 $('request-form').addEventListener('reset', e=>{e.preventDefault();applyMethodDefaults();});
 applyMethodDefaults();
-const sensitive = /authorization|cookie|token|password|secret|api.?key/i;
+const sensitive = /authorization|cookie|token|password|secret|api.?key|csrf/i;
 function redact(value) {
   if (typeof value==='string') {
     // The raw Headers editor is transported as a JSON string inside the helper body.
@@ -291,13 +291,15 @@ function safeResearchURL(path) {
     throw Error('Bị chặn ở client: đường dẫn sau chuẩn hóa vượt phạm vi. Không có HTTP status từ server.');
   return target;
 }
-async function send(method,path,body=null,headers={}) {
+async function send(method,path,body=null,headers={},community=false) {
   clearInspector('Đang chuẩn bị yêu cầu; chưa có response HTTP mới.');
   let target;
   try {target=safeResearchURL(path);validateHeaders(headers);}
   catch(err) {clearInspector(err.message);throw err;}
   headers={...headers,'X-Lab-Request':'research'};
-  const options={method,headers,credentials:'omit',redirect:'error',cache:'no-store'};
+  if(community && !(community.observation===true ? /^\/api\/research\/xss\/observations\/(?:cookies\/|session\/(?:read\/|edit\/|moderator\/)?)$/.test(target.pathname) : target.pathname.startsWith('/api/research/xss/community/')))throw Error('Session scope mismatch.');
+  if(community && !['GET','HEAD','OPTIONS'].includes(method) && community.csrf)headers['X-CSRFToken']=community.csrf;
+  const options={method,headers,credentials:community?'same-origin':'omit',redirect:'error',cache:'no-store'};
   if(!['GET','DELETE'].includes(method)&&body!==null) options.body=body;
   const redactedHeaders = redact(headers);
   const safeReqBody = options.body !== undefined ? (typeof options.body === 'string' ? safeBody(options.body) : `[binary ${options.body.byteLength ?? options.body.length ?? 0} bytes]`) : null;
@@ -327,8 +329,8 @@ async function send(method,path,body=null,headers={}) {
   }
   const rh=Object.fromEntries(response.headers.entries());
   $('metrics').textContent=`${method} · ${response.status} · ${elapsed.toFixed(2)} ms trình duyệt · ${bytes.length} bytes đã giải nén · ${rh['x-lab-server-ms']||'—'} ms server`;
-  $('response-headers').textContent=Object.entries(rh).map(([key,value])=>`${key}: ${value}`).join('\n');
-  inspectorResponse={text,status:response.status,size:bytes.length,contentType:rh['content-type']||'',method,path:target.pathname,headers:rh};
+  $('response-headers').textContent=Object.entries(community?redact(rh):rh).map(([key,value])=>`${key}: ${value}`).join('\n');
+  inspectorResponse={text:community?safeBody(text):text,status:response.status,size:bytes.length,contentType:rh['content-type']||'',method,path:target.pathname,headers:community?redact(rh):rh};
   updateInspectorBadge(response.status);
   renderResponseBody();
   return {status:response.status,path:target.pathname,data,text,headers:rh,latency_ms:+elapsed.toFixed(3),size_bytes:bytes.length};
@@ -371,7 +373,16 @@ async function call(group,rows,name,method,path,body,expected,check=()=>true,hea
   const r=await send(method,path,body,{'Content-Type':'application/json',...headers});r.method=method;
   rows.push(addRow(group,name,typeof expected==='function'?expected(r):expected,r,check(r)));return r;
 }
-async function refreshEvents(){try{const r=await fetch(api+'events/',{credentials:'omit'});if(!r.ok)throw Error('Không đọc được nhật ký.');const rows=await r.json();$('events').replaceChildren();$('monitor-summary').textContent=`${rows.length} request gần nhất · ${rows.filter(x=>x.status>=400).length} phản hồi lỗi · trung bình server ${rows.length?(rows.reduce((n,x)=>n+x.latency_ms,0)/rows.length).toFixed(2):'—'} ms (cả response lỗi)`;rows.slice(0,30).forEach(row=>{const tr=document.createElement('tr');[row.method,row.path,row.status,row.latency_ms,row.size_bytes].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});$('events').append(tr);});}catch(err){$('notice').textContent=err.message;}}
+let journalRows=[];
+function renderJournal(){
+  const selected=$('journal-status')?.value||'all';
+  const rows=journalRows.filter(row=>selected==='all'||Math.floor(row.status/100)===Number(selected));
+  $('events').replaceChildren();
+  $('monitor-summary').textContent=`${rows.length}/${journalRows.length} yêu cầu trong phạm vi lọc · hiển thị ${Math.min(rows.length,30)} dòng · ${rows.filter(x=>x.status>=400&&x.status<500).length} phản hồi 4xx · ${rows.filter(x=>x.status>=500).length} phản hồi 5xx · trung bình server ${rows.length?(rows.reduce((n,x)=>n+x.latency_ms,0)/rows.length).toFixed(2):'—'} ms`;
+  rows.slice(0,30).forEach(row=>{const tr=document.createElement('tr');[row.method,row.path,row.status,row.latency_ms,row.size_bytes].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.append(td);});$('events').append(tr);});
+}
+async function refreshEvents(){try{const r=await fetch(api+'events/',{credentials:'omit'});if(!r.ok)throw Error('Không đọc được nhật ký.');journalRows=await r.json();renderJournal();}catch(err){$('notice').textContent=err.message;}}
+$('journal-status')?.addEventListener('change',renderJournal);
 $('refresh-events').addEventListener('click',refreshEvents);
 $('export-results').addEventListener('click',()=>{const keys=['group','case','expected','actual','passed','method','latency_ms','size_bytes','note'];const cell=v=>'"'+String(v??'').replaceAll('"','""')+'"';const csv='\ufeff'+[keys,...results.map(r=>keys.map(k=>k==='group'?groupLabel(r[k]):r[k]))].map(r=>r.map(cell).join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='http-experiments.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 refreshEvents();

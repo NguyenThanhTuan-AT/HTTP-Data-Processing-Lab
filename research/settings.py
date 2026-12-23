@@ -1,13 +1,19 @@
 # Cấu hình ứng dụng
 from pathlib import Path
+import os
+import secrets
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 # Synthetic localhost lab only; no production credentials are used here.
-SECRET_KEY = 'http-research-local-synthetic-only'
+SECRET_KEY = os.environ.get('LAB_SECRET_KEY') or secrets.token_urlsafe(48)
 DEBUG = False
+# Optional community UI; the API and stored data are intentionally retained.
+LAB_SHOW_COMMUNITY_XSS = os.environ.get('LAB_SHOW_COMMUNITY_XSS', '0') == '1'
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'testserver']
-INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.staticfiles', 'rest_framework', 'research']
+INSTALLED_APPS = ['django.contrib.contenttypes', 'django.contrib.auth', 'django.contrib.sessions', 'django.contrib.staticfiles', 'rest_framework', 'research']
 MIDDLEWARE = ['research.middleware.LocalOnly', 'django.middleware.security.SecurityMiddleware',
+              'django.contrib.sessions.middleware.SessionMiddleware',
+              'django.contrib.auth.middleware.AuthenticationMiddleware',
               'django.middleware.common.CommonMiddleware', 'research.middleware.Measurement',
               'research.middleware.GzipJsonRequestMiddleware']
 ROOT_URLCONF = 'research.urls'
@@ -23,6 +29,23 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LANGUAGE_CODE = 'vi'
 TIME_ZONE = 'Asia/Ho_Chi_Minh'
 USE_TZ = True
+SESSION_COOKIE_NAME = 'lab_community_session'
+SESSION_COOKIE_PATH = '/api/research/xss/community/'
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_SAMESITE = 'Strict'
+SESSION_COOKIE_AGE = 3600
+CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_SAMESITE = 'Strict'
+CSRF_COOKIE_NAME = 'lab_community_csrf'
+CSRF_COOKIE_PATH = SESSION_COOKIE_PATH
+CSRF_COOKIE_HTTPONLY = True
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
 DATA_UPLOAD_MAX_MEMORY_SIZE = 16384
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'no-referrer'

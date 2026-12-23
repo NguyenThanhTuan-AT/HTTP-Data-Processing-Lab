@@ -1,6 +1,6 @@
 // CSS và JavaScript
 /* Three independent experiments; all HTTP responses use the shared Inspector. */
-const securityStates=Object.fromEntries(['auth','rate','xss'].map(key=>[key,{rows:[],snapshot:null}]));
+const securityStates=Object.fromEntries(['auth','rate','xss','community'].map(key=>[key,{rows:[],snapshot:null}]));
 let securityTab='auth',securityBusy=false;
 const authCases={missing:['Thiếu xác thực','',401],invalid:['Sai xác thực','Bearer invalid',401],reader:['Reader thiếu quyền','Bearer lab-reader',403],writer:['Writer đủ quyền','Bearer lab-writer',200]};
 const authExtraCases={basic_reader:['Basic Auth · Reader thiếu quyền','Basic bGFiLXJlYWRlcjpkZW1v',403],basic_writer:['Basic Auth · Writer đủ quyền','Basic bGFiLXdyaXRlcjpkZW1v',200]};
@@ -37,10 +37,16 @@ document.querySelectorAll('[data-security-tab]').forEach(button=>{
 });
 document.querySelectorAll('[data-page="tn04"]').forEach(b=>b.addEventListener('click',()=>{
   if(securityBusy)return;
-  if(securityTab==='xss')securityTab='auth';
+  if(['xss','community'].includes(securityTab))securityTab='auth';
   selectSecurityTab(securityTab);
 }));
 document.querySelectorAll('[data-page="xss-lab"]').forEach(b=>b.addEventListener('click',openXssPage));
+function openCommunityPage(){
+  if(securityBusy)return;
+  securityTab='community';restoreSecurityInspector(securityStates.community.snapshot);
+  if(typeof communityEnter==='function')securityAction(communityEnter);
+}
+document.querySelectorAll('[data-page="community-lab"]').forEach(b=>b.addEventListener('click',openCommunityPage));
 function selectXssView(view){
   document.querySelectorAll('[data-xss-view]').forEach(b=>{const active=b.dataset.xssView===view;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
   document.querySelectorAll('[data-xss-panel]').forEach(p=>{p.hidden=p.dataset.xssPanel!==view;});
@@ -65,14 +71,15 @@ async function securityAction(action){
   if(securityBusy)return;securityBusy=true;
   if($('security-error'))$('security-error').textContent='';
   if($('xss-error'))$('xss-error').textContent='';
-  const controls=[...document.querySelectorAll('[data-security-tab],#tn04 button,#xss-lab button')];controls.forEach(button=>{button.disabled=true;});
+  if($('community-error'))$('community-error').textContent='';
+  const controls=[...document.querySelectorAll('[data-security-tab],#tn04 button,#xss-lab button,#community-lab button')];controls.forEach(button=>{button.disabled=true;});
   try{await action();}catch(error){
     const msg='Lỗi phía client/kết nối: '+error.message;
-    const target=securityTab==='xss'&&$('xss-error')?$('xss-error'):$('security-error');
+    const target=securityTab==='community'?$('community-error'):securityTab==='xss'&&$('xss-error')?$('xss-error'):$('security-error');
     if(target)target.textContent=msg;
     securityStates[securityTab].snapshot=captureSecurityInspector();
   }
-  finally{securityBusy=false;controls.forEach(button=>{button.disabled=false;});syncXssControls();await refreshEvents();}
+  finally{securityBusy=false;controls.forEach(button=>{button.disabled=false;});syncXssControls();if(typeof communitySyncControls==='function')communitySyncControls();await refreshEvents();if(typeof communityDrainView==='function')communityDrainView();}
 }
 function authPreview(){const value=$('auth-authorization').value;$('auth-headers').textContent=JSON.stringify(value?{Authorization:value}:{},null,2);}
 function loadAuthCase(){ const entry=authCases[$('auth-case').value]||authExtraCases[$('auth-case').value]||authCases.missing; $('auth-authorization').value=entry[1];authPreview(); }

@@ -4,18 +4,18 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from research.models import Event, Item, StoredDemo, XssItem, XssPayload
+from research.models import CommunityComment, CookieObservation, IntegrityComment, Event, Item, StoredDemo, XssItem, XssPayload
 from research.xss_lab import SEED
 
 
 class Command(BaseCommand):
     help = (
         'Bảo trì Lab: logs all | logs <số ngày> | '
-        'crud clear | crud reset | crud id | xss reset. Thêm --yes để bỏ qua xác nhận.'
+        'crud clear | crud reset | crud id | xss reset | community reset. Thêm --yes để bỏ qua xác nhận.'
     )
 
     def add_arguments(self, parser):
-        parser.add_argument('target', choices=('logs', 'crud', 'xss'))
+        parser.add_argument('target', choices=('logs', 'crud', 'xss', 'community'))
         parser.add_argument('action')
         parser.add_argument('--yes', action='store_true', help='Xác nhận xóa hoặc đặt lại.')
 
@@ -37,6 +37,8 @@ class Command(BaseCommand):
             self.clear_logs(action, yes)
         elif target == 'crud':
             self.maintain_crud(action, yes)
+        elif target == 'community':
+            self.reset_community(action, yes)
         else:
             self.reset_xss(action, yes)
 
@@ -118,3 +120,15 @@ class Command(BaseCommand):
             'ID dữ liệu mới bắt đầu từ 4, ID payload từ 1.'
         ))
         self.stdout.write('CRUD và nhật ký HTTP không bị thay đổi. Tải lại trang Lab để làm mới giao diện.')
+
+    def reset_community(self, action, yes):
+        if action != 'reset' or connection.vendor != 'sqlite':
+            raise CommandError('Dùng community reset với SQLite của Lab.')
+        if not self.confirm('Xóa bình luận và kết quả kiểm thử riêng; giữ tài khoản, phiên, CRUD và mô hình XSS.', yes):
+            return
+        with transaction.atomic():
+            for model in (CookieObservation, IntegrityComment, CommunityComment):
+                model.objects.all().delete()
+                with connection.cursor() as cursor:
+                    cursor.execute('DELETE FROM sqlite_sequence WHERE name = %s', [model._meta.db_table])
+        self.stdout.write(self.style.SUCCESS('Đã đặt lại dữ liệu bình luận và kết quả thực nghiệm.'))

@@ -132,7 +132,7 @@ class LocalOnly:
         if request.META.get('REMOTE_ADDR') not in ('127.0.0.1', '::1'):
             return JsonResponse({'detail': 'Localhost only.'}, status=403)
         origin = request.headers.get('Origin')
-        if origin and origin != 'http://' + request.get_host():
+        if origin and origin != request.scheme + '://' + request.get_host():
             return JsonResponse({'detail': 'Same origin required.'}, status=403)
         site = request.headers.get('Sec-Fetch-Site')
         if site and site not in ('same-origin', 'none'):

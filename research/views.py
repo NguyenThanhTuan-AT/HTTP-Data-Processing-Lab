@@ -11,6 +11,7 @@ import re
 import time
 from html import escape
 from secrets import token_urlsafe
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
@@ -23,7 +24,7 @@ from .models import Event, Item, StoredDemo
 
 
 def home(request):
-    return render(request, 'research.html')
+    return render(request, 'research.html', {'show_community_xss': settings.LAB_SHOW_COMMUNITY_XSS})
 
 
 class ValidateHeaders(APIView):

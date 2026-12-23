@@ -14,6 +14,10 @@ node --check research/static/research.js
 node --check research/static/security.js
 node scripts/test_research_ui.cjs
 node scripts/test_security_ui.cjs
+node --check research/static/community.js
+node --check research/static/observations.js
+node scripts/test_community_ui.cjs
+node scripts/test_observations_ui.cjs
 ```
 
 Bộ test kiểm tra API, SQLite, validation, đo byte, phạm vi request, logic Inspector, bảo mật và lệnh bảo trì. Test Django dùng database kiểm thử; JavaScript dùng môi trường DOM/fetch mô phỏng. Test Django bổ sung thực thi script HTML thật do backend sinh ra với DOM tối giản qua Node.js (không thay thế trình duyệt/CSP).

@@ -8,6 +8,8 @@
 <script src="/assets/research.js" defer>
 </script>
 <script src="/assets/security.js" defer></script>
+<script src="/assets/community.js" defer></script>
+<script src="/assets/observations.js" defer></script>
 </head>
 <body>
 <aside aria-label="Điều hướng chính">
@@ -40,9 +42,15 @@
 <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
 <span class="nav-label">Bảo mật HTTP</span>
 </button>
+{% if show_community_xss %}
+<button type="button" data-page="community-lab" data-tooltip="Stored XSS — Bình luận (mở rộng)" title="Stored XSS — Bình luận (mở rộng)">
+<svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg>
+<span class="nav-label">XSS — Bình luận</span>
+</button>
+{% endif %}
 <button type="button" data-page="xss-lab" data-tooltip="Thực nghiệm Stored XSS" title="Thực nghiệm Stored XSS">
 <svg class="nav-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg>
-<span class="nav-label">Stored XSS</span>
+<span class="nav-label">Thực nghiệm Stored XSS</span>
 </button>
 </details>
 <a class="nav-link" href="#journal" data-tooltip="Kết quả và nhật ký" title="Kết quả và nhật ký">
@@ -76,6 +84,7 @@
 <button data-page="tn02">Kiểm tra dữ liệu JSON</button>
 <button data-page="tn03">Định dạng và nén dữ liệu</button>
 <button data-page="tn04">Bảo mật HTTP</button>
+{% if show_community_xss %}<button data-page="community-lab">Stored XSS — Bình luận (mở rộng)</button>{% endif %}
 <button data-page="xss-lab">Thực nghiệm Stored XSS</button>
 </div>
 </section>
@@ -214,8 +223,76 @@
 </div>
 <p id="security-error" class="feedback-error" role="status"></p>
 </section>
+<section id="community-lab" class="page" hidden>
+<h1>Stored XSS — Bình luận và phiên đăng nhập</h1>
+
+<div class="security-tabs" role="tablist" aria-label="Stored XSS">
+<button type="button" id="community-tab-session" role="tab" data-community-tab="session" aria-controls="community-session" aria-selected="true">Phiên đăng nhập</button>
+<button type="button" id="community-tab-comments" role="tab" data-community-tab="comments" aria-controls="community-comments" aria-selected="false" tabindex="-1">Bình luận</button>
+<button type="button" id="community-tab-experiment" role="tab" data-community-tab="experiment" aria-controls="community-experiment" aria-selected="false" tabindex="-1">Kết quả thực nghiệm</button>
+<button type="button" id="community-tab-defense" role="tab" data-community-tab="defense" aria-controls="community-defense" aria-selected="false" tabindex="-1">Phòng chống XSS</button>
+</div>
+<section id="community-comments" data-community-panel="comments" role="tabpanel" aria-labelledby="community-tab-comments" hidden>
+<h2>Bình luận sản phẩm</h2>
+<p id="community-product">Sản phẩm thực nghiệm HTTP</p>
+<p id="community-identity" role="status">Chưa kiểm tra phiên đăng nhập.</p>
+<p id="community-auth-hint" class="hint">Đăng nhập để thêm bình luận. Khách chỉ có quyền đọc.</p>
+<form id="community-comment-form">
+<div class="community-source-heading"><label for="community-source">Nội dung</label><select id="community-sample" aria-label="Chọn mẫu kiểm thử XSS" title="Chọn mẫu kiểm thử XSS" disabled><option value="text">Bình luận thường</option><option value="fixture">1. Thao túng giao diện HTTP</option><option value="cookie">2. Nguy cơ lộ Cookie</option><option value="integrity">3. Tác động đến tính toàn vẹn dữ liệu</option><option value="session">4. Phiên và quyền truy cập</option></select></div>
+<textarea id="community-source" rows="4" maxlength="8000" required spellcheck="false"></textarea>
+<details id="community-sample-info" class="panel" hidden><summary id="community-sample-title"></summary><p id="community-sample-goal"></p><p id="community-sample-explain" class="hint"></p><p><strong>Kỳ vọng:</strong> <span id="community-sample-expected"></span></p><p class="hint">Giữ nguyên cấu trúc mẫu; riêng mẫu 3 có thể sửa chuỗi văn bản trong textContent. Việc gửi bình luận không kích hoạt thực nghiệm.</p></details>
+<p id="community-selection" role="status">Chưa chọn bình luận.</p>
+<p id="community-view-status" role="status" class="hint"></p>
+<div id="community-method-actions" class="xss-actions"><button id="community-post" type="submit" class="primary" disabled>Gửi (POST)</button><button type="button" id="community-put" disabled>Cập nhật (PUT)</button><button type="button" id="community-patch" disabled>Sửa (PATCH)</button><button type="button" id="community-delete" disabled>Xóa (DELETE)</button><button type="button" id="community-unselect" disabled>Bỏ chọn</button></div>
+</form>
+<div class="xss-actions"><button type="button" id="community-permission-check" disabled>Kiểm tra quyền và CSRF (không ghi dữ liệu)</button></div>
+<pre id="community-permission-result" hidden></pre>
+<p id="community-comment-status" role="status"></p>
+<section id="community-observation-panel" class="panel" hidden><h3 id="community-observation-title">Quan sát bình luận</h3><p id="community-observation-status" role="status"></p><iframe id="community-observer" sandbox="allow-scripts" title="Bản xem bình luận trong sandbox" hidden></iframe><div hidden aria-hidden="true"><section id="community-review-comparison" hidden><h3>Đối chiếu thông tin người đọc nhìn thấy</h3><p id="community-review-hint" class="hint">Dữ liệu quan sát từ hai lần tải cùng bản xem thử. Màu nhấn chỉ xuất hiện ở trường có thay đổi được xác nhận.</p><div class="table-wrap"><table><thead><tr><th>Thành phần</th><th>Trước · Output Escaping</th><th>Sau · Mẫu thực thi</th></tr></thead><tbody id="community-review-comparison-rows"></tbody></table></div></section><div id="community-observation-evidence" class="table-wrap" hidden><table><thead><tr><th>Điều kiện</th><th>Kết quả quan sát</th></tr></thead><tbody id="community-observation-evidence-rows"></tbody></table></div></div><section id="community-integrity-comparison" class="panel" hidden><h3>Kết quả thay đổi dữ liệu thử nghiệm</h3><p id="community-integrity-status" hidden></p><p class="hint">Chỉ ghi bản sao kiểm thử; bình luận gốc không đổi.</p><div class="table-wrap" hidden aria-hidden="true"><table><thead><tr><th>Giai đoạn</th><th>Nội dung quan sát</th><th>HTTP</th></tr></thead><tbody id="community-integrity-rows"></tbody></table></div></section><section id="community-session-comparison" class="panel" hidden><h3>Quyền truy cập của người đọc</h3><p id="community-session-progress" role="status"></p><p class="hint">Phiên kiểm thử riêng; quyền sửa chỉ được kiểm tra, không ghi bình luận. Sau khi đối chứng thành công, phiên của người đọc demo đủ điều kiện được đăng xuất; tài khoản không bị khóa.</p><div class="table-wrap" hidden aria-hidden="true"><table><thead><tr><th>Kiểm tra</th><th>Trước · Phiên hợp lệ</th><th>Sau · Phiên hết hạn</th></tr></thead><tbody id="community-session-comparison-rows"></tbody></table></div><h4 hidden>Trình tự HTTP</h4><div class="table-wrap" hidden aria-hidden="true"><table><thead><tr><th>Thao tác</th><th>HTTP</th><th>Kết quả</th></tr></thead><tbody id="community-session-trace"></tbody></table></div></section><section id="community-cookie-comparison" class="panel" hidden><h3>Nguy cơ lộ Cookie</h3><p id="community-cookie-alert" hidden></p><div class="table-wrap" hidden aria-hidden="true"><table><thead><tr><th>Cookie thử nghiệm</th><th>Server nhận qua HTTP</th><th>JavaScript nhìn thấy</th><th>Kết luận</th></tr></thead><tbody id="community-cookie-rows"></tbody></table></div><p id="community-cookie-receipt" role="status"></p><p class="hint">Chỉ kiểm tra tên Cookie giả, không thu giá trị Cookie hay phiên thật.</p></section><details id="community-observation-technical" hidden><summary>Chi tiết kỹ thuật (JSON)</summary><pre id="community-observation-detail"></pre></details></section>
+<details id="community-readback" hidden><summary>Đối chiếu dữ liệu trước / sau qua GET</summary><div class="xss-snapshots"><div><h3>Trước</h3><pre id="community-before">-</pre></div><div><h3>Sau</h3><pre id="community-after">-</pre></div></div><p class="hint">Đây là dữ liệu đọc qua API, không phải truy vấn SQLite trực tiếp từ trình duyệt.</p></details>
+<div class="community-list-heading"><h3>Danh sách bình luận</h3><button type="button" id="community-refresh" aria-label="Tải lại danh sách bình luận" title="Tải lại danh sách bình luận"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M3 21v-5h5"/></svg></button></div>
+<div class="table-wrap community-list"><table><thead><tr><th>ID</th><th>Tác giả</th><th>Nội dung</th><th>Thời gian tạo</th></tr></thead><tbody id="community-rows"></tbody></table></div>
+</section>
+<section id="community-experiment" data-community-panel="experiment" role="tabpanel" aria-labelledby="community-tab-experiment" hidden>
+<section class="panel"><h3>Nhật ký kiểm thử Cookie của mẫu đã đăng</h3><p class="hint">Chỉ hiện kết quả do người đọc báo cáo về mẫu Cookie của tài khoản đang đăng nhập. Không có giá trị Cookie; kết quả trình duyệt không phải bằng chứng xác thực độc lập.</p><button id="community-cookie-events-refresh" type="button">Tải lại nhật ký Cookie</button><p id="community-cookie-events-status" role="status"></p><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Bình luận</th><th>Người đọc</th><th>HTTP (thường / HttpOnly)</th><th>JavaScript (thường / HttpOnly)</th><th>Nguy cơ lộ Cookie</th></tr></thead><tbody id="community-cookie-events-rows"></tbody></table></div></section>
+<h2>Kết quả thực nghiệm</h2>
+<p class="hint">Chọn một bình luận trong tab Bình luận để ghi nhận quan sát. Mẫu DOM cố định được đối chiếu tự động trong một vùng sandbox; kết quả không có bằng chứng sẽ ghi chưa xác nhận.</p>
+<div class="section-heading"><span id="observation-status" role="status">Chưa có sự kiện.</span><button type="button" id="observation-clear">Xóa kết quả hiển thị</button></div>
+<div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Bình luận</th><th>Người gửi</th><th>Người xem</th><th>Lượt / sự kiện</th><th>Kết quả</th><th>Trạng thái</th><th>HTTP</th></tr></thead><tbody id="observation-rows"></tbody></table></div>
+<details><summary>Nhật ký HTTP của module</summary><div id="results-community" class="security-results table-wrap"></div></details>
+
+</section>
+<section id="community-session" data-community-panel="session" role="tabpanel" aria-labelledby="community-tab-session">
+<h2>Phiên đăng nhập demo</h2>
+<p id="community-session-status" role="status">Chưa xác nhận danh tính.</p><p id="community-session-impact-alert" role="alert" hidden></p>
+<form id="community-login" autocomplete="on">
+<label>Tài khoản<select id="community-username"><option value="attacker_demo">Người dùng 01</option><option value="victim_demo">Người dùng 02</option><option value="admin_demo">Quản trị viên</option></select></label>
+<label>Mật khẩu<input id="community-password" type="password" autocomplete="current-password" required maxlength="256"></label>
+<div class="xss-actions"><button id="community-signin" type="submit" class="primary">Đăng nhập</button><button id="community-logout" type="button" disabled>Đăng xuất</button></div>
+</form>
+<p class="hint">Cookie phiên chỉ dành cho API bình luận tin cậy. Dùng hai hồ sơ trình duyệt độc lập để đối chiếu, không dùng hai tab cùng hồ sơ.</p>
+</section>
+<section id="community-defense" data-community-panel="defense" role="tabpanel" aria-labelledby="community-tab-defense" hidden>
+<h2>Phòng chống XSS</h2>
+<div class="table-wrap"><table><thead><tr><th>Cơ chế</th><th>Bằng chứng cần xem</th><th>Giới hạn</th></tr></thead><tbody>
+<tr><td>Output Escaping</td><td>Bình luận hiển thị bằng textContent, dữ liệu không được diễn giải thành HTML.</td><td>Ngăn thực thi tại đầu ra này; phụ thuộc ngữ cảnh.</td></tr>
+<tr><td>CSP</td><td>Header Content-Security-Policy trong Inspector cho biết chính sách được trả về.</td><td>Hạn chế thực thi; header không tự chứng minh hành vi browser.</td></tr>
+<tr><td>Input Validation</td><td>Thử nội dung rỗng hoặc quá giới hạn bằng API bình luận; HTTP 400.</td><td>Không phải cơ chế thay thế escape.</td></tr>
+<tr><td>HttpOnly</td><td>Đối chiếu khả năng đọc hai cookie thử nghiệm bằng trang quan sát tin cậy và HTTP Request.</td><td>Hạn chế hậu quả, không ngăn XSS thực thi.</td></tr>
+</tbody></table></div>
+<details class="panel"><summary>Đối chiếu Cookie và HttpOnly (cookie thử nghiệm riêng)</summary>
+<p class="hint">Server đặt hai cookie không xác thực, browser chỉ báo sự hiện diện. HttpOnly không ngăn XSS thực thi.</p>
+<div class="xss-actions"><button type="button" id="obs-cookie-run">Quan sát Cookie</button><button type="button" id="obs-cookie-reset">Xóa cookie thử nghiệm</button></div>
+<pre id="obs-cookie-result" role="status">Chưa thực nghiệm.</pre><iframe id="obs-cookie-frame" title="Quan sát cookie thử nghiệm tin cậy" hidden></iframe></details>
+<details class="panel"><summary>Phiên thử nghiệm độc lập và phân quyền</summary><p class="hint">Phiên tổng hợp riêng, không có quyền truy cập dữ liệu ứng dụng.</p>
+<div class="xss-actions"><button type="button" id="obs-session-run">Tạo, kiểm tra và hủy phiên</button><button type="button" id="obs-session-expiry">Quan sát phiên hết hạn (3 giây)</button><button type="button" id="obs-session-reset">Hủy phiên thử nghiệm</button></div>
+<pre id="obs-session-result" role="status">Chưa thực nghiệm.</pre></details>
+</section>
+<p id="community-error" class="feedback-error" role="status"></p>
+</section>
 <section id="xss-lab" class="page" hidden>
 <h1>Thực nghiệm Stored XSS</h1>
+<p class="hint">Mô hình cô lập trên localhost, dùng dữ liệu, danh tính và Cookie giả lập. Chỉ các thao tác định sẵn của Lab được thực hiện.</p>
 <div id="xss-split" class="xss-split">
 <div class="xss-pane xss-attacker-pane">
 <div class="xss-pane-bar xss-attacker-bar">
@@ -248,8 +325,8 @@
 </div>
 <div class="xss-pane-body xss-run">
 <div class="xss-session-bar">
-<label>Tài khoản đang đăng nhập<select id="xss-viewer"><option value="victim_demo">Người dùng thường (victim_demo)</option><option value="lab_admin">Quản trị viên (lab_admin)</option><option value="guest">Khách chưa đăng nhập (guest)</option></select></label>
-<label class="xss-httponly"><input id="xss-httponly" type="checkbox"><span>Cookie HttpOnly</span></label>
+<label>Danh tính Victim (giả lập)<select id="xss-viewer"><option value="victim_demo">Người dùng thường (victim_demo)</option><option value="lab_admin">Quản trị viên (lab_admin)</option><option value="guest">Khách chưa đăng nhập (guest)</option></select></label>
+<label class="xss-httponly"><input id="xss-httponly" type="checkbox"><span>Cookie giả lập: HttpOnly</span></label>
 </div>
 <p id="xss-policy" class="xss-policy-pill" role="status">victim_demo: GET, POST, PUT, PATCH · DELETE → 403</p>
 <div class="xss-actions">
@@ -282,6 +359,7 @@
 </div>
 </div>
 <div id="xss-panel-summary" role="tabpanel" aria-labelledby="xss-tab-summary" data-xss-panel="summary">
+<p id="xss-comparison-hint" class="hint" role="status">Chọn một mẫu đã lưu rồi mở cả hai chế độ Không escape và Có escape với cùng danh tính và tùy chọn HttpOnly. Mỗi lượt đối chiếu trạng thái ngay trước và sau; escape không hoàn tác thay đổi từ lượt trước.</p>
 <div id="xss-comparison" hidden>
 <p id="xss-comparison-context" class="hint"></p>
 <div class="table-wrap"><table><thead><tr><th>Tiêu chí</th><th>Không escape</th><th>Có escape</th></tr></thead><tbody id="xss-comparison-rows"></tbody></table></div>
@@ -342,8 +420,9 @@
 <a class="button" href="/api/research/events/?export=csv">Tải log CSV</a>
 </div>
 </div>
-<p id="monitor-summary" role="status">
-</p>
+<p id="monitor-summary" role="status"></p>
+<label>Lọc mã trạng thái <select id="journal-status"><option value="all">Tất cả</option><option value="2">2xx — Thành công</option><option value="3">3xx — Chuyển hướng / bộ đệm</option><option value="4">4xx — Yêu cầu bị từ chối</option><option value="5">5xx — Lỗi máy chủ</option></select></label>
+<p class="hint">4xx có thể là phản hồi đúng mong đợi trong thực nghiệm bảo mật. Xem PASS/FAIL tại bảng kết quả của từng thực nghiệm; nhật ký CSV vẫn chứa toàn bộ dữ liệu hiện có.</p>
 <div class="table-wrap">
 <table>
 <thead>
